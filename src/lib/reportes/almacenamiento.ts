@@ -5,9 +5,14 @@ import path from "node:path";
 
 const usaBlob = () => Boolean(process.env.BLOB_READ_WRITE_TOKEN);
 
-/** Una clave por fecha de cierre: el reporte "del día" es el que corresponde al último cierre, sin listar nada. */
-function nombreArchivo(fechaCierre: Date): string {
-  return `reporte-cierre-${fechaCierre.toISOString().slice(0, 10)}.pdf`;
+/**
+ * Una clave por fecha de cierre y por "variante" de reporte: el reporte
+ * "del día" es el que corresponde al último cierre, sin listar nada.
+ * `prefijo` separa el reporte público del privado (ver `reportePrivado.ts`)
+ * sin que compartan archivo ni se pisen entre sí.
+ */
+function nombreArchivo(fechaCierre: Date, prefijo: string): string {
+  return `${prefijo}-${fechaCierre.toISOString().slice(0, 10)}.pdf`;
 }
 
 // Sin token de Blob (desarrollo local), se guarda en disco. En Vercel el
@@ -18,8 +23,8 @@ function directorioLocal(): string {
   return process.env.VERCEL ? path.join(tmpdir(), "reportes") : path.join(process.cwd(), ".reportes");
 }
 
-export async function leerReporte(fechaCierre: Date): Promise<Buffer | null> {
-  const nombre = nombreArchivo(fechaCierre);
+async function leer(fechaCierre: Date, prefijo: string): Promise<Buffer | null> {
+  const nombre = nombreArchivo(fechaCierre, prefijo);
 
   if (usaBlob()) {
     const resultado = await get(`reportes/${nombre}`, { access: "private", useCache: false });
@@ -34,8 +39,8 @@ export async function leerReporte(fechaCierre: Date): Promise<Buffer | null> {
   }
 }
 
-export async function guardarReporte(fechaCierre: Date, pdf: Buffer): Promise<void> {
-  const nombre = nombreArchivo(fechaCierre);
+async function guardar(fechaCierre: Date, prefijo: string, pdf: Buffer): Promise<void> {
+  const nombre = nombreArchivo(fechaCierre, prefijo);
 
   if (usaBlob()) {
     await put(`reportes/${nombre}`, pdf, {
@@ -50,3 +55,10 @@ export async function guardarReporte(fechaCierre: Date, pdf: Buffer): Promise<vo
   await mkdir(directorioLocal(), { recursive: true });
   await writeFile(path.join(directorioLocal(), nombre), pdf);
 }
+
+export const leerReporte = (fechaCierre: Date) => leer(fechaCierre, "reporte-cierre");
+export const guardarReporte = (fechaCierre: Date, pdf: Buffer) => guardar(fechaCierre, "reporte-cierre", pdf);
+
+/** Mismo mecanismo que el reporte público, con su propio archivo (ver `reportePrivado.ts`). */
+export const leerReportePrivado = (fechaCierre: Date) => leer(fechaCierre, "reporte-privado");
+export const guardarReportePrivado = (fechaCierre: Date, pdf: Buffer) => guardar(fechaCierre, "reporte-privado", pdf);

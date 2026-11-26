@@ -16,9 +16,11 @@ export interface ReportePng {
  * por día) a imagen. El reporte entra en una sola página A4, así que alcanza
  * con la primera.
  */
-export async function obtenerReportePng(): Promise<ReportePng> {
-  const { pdf, fechaCierre } = await obtenerReporteDiario();
-  const [pagina] = await pdfToPng(pdf, { viewportScale: ESCALA });
+export async function obtenerReportePng(): Promise<ReportePng | null> {
+  const reporte = await obtenerReporteDiario();
+  if (!reporte) return null;
+
+  const [pagina] = await pdfToPng(reporte.pdf, { viewportScale: ESCALA });
   if (!pagina?.content) throw new Error("pdf-to-png-converter no devolvió ninguna página");
-  return { png: pagina.content, fechaCierre };
+  return { png: pagina.content, fechaCierre: reporte.fechaCierre };
 }

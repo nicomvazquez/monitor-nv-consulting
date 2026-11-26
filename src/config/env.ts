@@ -27,4 +27,12 @@ export const env = {
   get coingeckoApiKey() {
     return requireEnv("COINGECKO_API_KEY");
   },
+  /**
+   * `null` (no `requireEnv`) a propósito: a diferencia de las claves de
+   * arriba, sin esto no tiene que romperse nada del sitio — simplemente
+   * `/panel-privado` queda inaccesible para todos (ver esa página).
+   */
+  get ownerEmail() {
+    return process.env.OWNER_EMAIL ?? null;
+  },
 };

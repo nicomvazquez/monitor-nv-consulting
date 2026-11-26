@@ -1,6 +1,6 @@
 "use client";
 
-import { List, X } from "@phosphor-icons/react/dist/ssr";
+import { List, LockKey, X } from "@phosphor-icons/react/dist/ssr";
 import Link from "next/link";
 import type { Session } from "next-auth";
 import { useEffect, useState, useSyncExternalStore } from "react";
@@ -44,7 +44,7 @@ function ItemEnlace({ href, label, descripcion, Icono, abierto, onNavegar }: Enl
  * puede cambiar más adelante. Montado siempre (no solo cuando está abierto)
  * para que la animación de entrada/salida se vea en los dos sentidos.
  */
-export function MenuLateral({ sesion }: { sesion: Session | null }) {
+export function MenuLateral({ sesion, esDueño = false }: { sesion: Session | null; esDueño?: boolean }) {
   const [abierto, setAbierto] = useState(false);
   const montado = useMontado();
 
@@ -131,6 +131,21 @@ export function MenuLateral({ sesion }: { sesion: Session | null }) {
                     ))}
                   </div>
                 ))}
+
+                {/* Solo para el dueño del sitio (ver `esDueño` en `Header.tsx`) — no aparece en `nav.ts` a propósito, ese archivo también alimenta el footer público. */}
+                {esDueño && (
+                  <div className="mt-2">
+                    <p className="px-2.5 pt-2 pb-1 text-[0.65rem] font-semibold tracking-wider text-muted-foreground/60 uppercase">Privado</p>
+                    <ItemEnlace
+                      href="/panel-privado"
+                      label="Panel privado"
+                      descripcion="Resumen de trabajo, todo junto"
+                      Icono={LockKey}
+                      abierto={abierto}
+                      onNavegar={() => setAbierto(false)}
+                    />
+                  </div>
+                )}
               </nav>
 
               <div className="mt-auto border-t border-border pt-3">

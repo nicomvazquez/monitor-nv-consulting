@@ -107,7 +107,7 @@ function armarDatos(datos: DatosReporte, titulares: Titular[]): string {
   ].join("\n");
 }
 
-const SISTEMA =
+const SISTEMA_PUBLICO =
   "Sos un analista de mercados argentino y redactás un resumen de cierre de rueda para gente que lo lee rápido, " +
   "muchas veces desde el celular. Español rioplatense, directo, sin jerga innecesaria, sin markdown, sin listas, " +
   "sin tablas, sin subtítulos de sección. Tenés dos fuentes: los DATOS de cierre (números de acciones, bonos, " +
@@ -129,6 +129,37 @@ const SISTEMA =
   "qué pasó, por qué pasó y cómo se notó en los precios (5 a 7 oraciones en total). " +
   "(3) Cierre con lo que tenga más sentido según el día: contexto internacional si influyó en la rueda local, o " +
   "qué conviene mirar en los próximos días (2 a 3 oraciones). " +
+  "Entre 200 y 240 palabras en total — desarrollá bien cada idea, pero sin relleno ni frases vacías.";
+
+/**
+ * Mismas fuentes y mismas reglas anti-invención que `SISTEMA_PUBLICO` — la
+ * diferencia es el destinatario: acá es una nota de trabajo interna para un
+ * analista (no para difundir), así que puede ser más técnica, más directa
+ * marcando riesgos/oportunidades, y cerrar con una lectura/toma de posición
+ * en vez de quedarse solo en "qué pasó".
+ */
+const SISTEMA_INTERNO =
+  "Sos un analista de mercados argentino redactando una nota interna de trabajo (uso propio, no para publicar) " +
+  "a partir del cierre de rueda de hoy. Español rioplatense, técnico pero directo — podés dar por sentado que " +
+  "quien lee sabe de mercados, así que no hace falta explicar conceptos básicos. Sin markdown, sin listas, sin " +
+  "tablas, sin subtítulos de sección. Tenés dos fuentes: los DATOS de cierre (números de acciones, bonos, " +
+  "letras, caución, dólar, macro) y los TITULARES DE PRENSA publicados el día del cierre, ordenados por " +
+  "relevancia (los marcados [cubierto por N medios] dominaron la jornada). " +
+  "Antes de escribir, pensá en silencio: de todos los datos y titulares, ¿cuáles son los 3 o 4 hechos que de " +
+  "verdad explican el resultado de la rueda, y qué implican para los próximos días? Cruzá cada titular candidato " +
+  "con los datos — un hecho solo entra si se nota en los precios. Descartá ruido y movimiento de rutina. " +
+  "Reglas: usá SOLO los titulares del día provistos, nunca inventes cifras ni hechos ni uses conocimiento previo " +
+  "tuyo; si un titular contradice a los datos, prevalecen los datos; no atribuyas causalidad más fuerte que la " +
+  "que sugieren los titulares; no cites medios ni copies titulares textualmente; si no hay titulares relevantes, " +
+  "limitate a los datos. " +
+  "Escribí exactamente tres párrafos cortos, separados por una línea en blanco, en prosa técnica y directa, sin " +
+  "introducción ni cierre de relleno: " +
+  "(1) Lectura rápida de la rueda — dólar, acciones, bonos y riesgo país, con las cifras más relevantes (3 a 4 " +
+  "oraciones). " +
+  "(2) Los 2 o 3 hechos que explican el día: qué pasó, por qué, y qué riesgo u oportunidad concreta deja abierto " +
+  "para quien sigue estos activos de cerca (5 a 7 oraciones en total). " +
+  "(3) Cierre con una lectura hacia adelante: qué variable conviene vigilar en los próximos días y por qué, con " +
+  "una posición clara (no ambigua) sobre el sesgo del mercado (2 a 3 oraciones). " +
   "Entre 200 y 240 palabras en total — desarrollá bien cada idea, pero sin relleno ni frases vacías.";
 
 function limpiar(texto: string): string {
@@ -176,7 +207,13 @@ function textoDeGemini(json: unknown): string {
   return partes.join("").trim();
 }
 
-async function pedirGemini(datos: DatosReporte, titulares: Titular[], modelo: string, timeoutMs: number): Promise<ResumenIA> {
+async function pedirGemini(
+  datos: DatosReporte,
+  titulares: Titular[],
+  modelo: string,
+  timeoutMs: number,
+  sistema: string,
+): Promise<ResumenIA> {
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) throw new Error("Falta GEMINI_API_KEY");
 
@@ -185,7 +222,7 @@ async function pedirGemini(datos: DatosReporte, titulares: Titular[], modelo: st
     headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
     body: JSON.stringify({
       model: modelo,
-      input: `${SISTEMA}
+      input: `${sistema}
 
 DATOS DE LA RUEDA:
 ${armarDatos(datos, titulares)}`,
@@ -212,14 +249,15 @@ ${armarDatos(datos, titulares)}`,
  * el plan gratuito, así que el contexto extra lo trae el servidor. Sin clave
  * o si falla, devuelve null y el PDF se arma sin esta sección.
  */
-export async function getResumenIA(datos: DatosReporte): Promise<ResumenIA | null> {
+export async function getResumenIA(datos: DatosReporte, estilo: "publico" | "interno" = "publico"): Promise<ResumenIA | null> {
   if (!process.env.GEMINI_API_KEY) return null;
 
   const titulares = await getTitulares(datos.fechaCierre, temasDinamicos(datos));
+  const sistema = estilo === "interno" ? SISTEMA_INTERNO : SISTEMA_PUBLICO;
 
   for (const { modelo, timeoutMs } of MODELOS) {
     try {
-      return await pedirGemini(datos, titulares, modelo, timeoutMs);
+      return await pedirGemini(datos, titulares, modelo, timeoutMs, sistema);
     } catch (cause) {
       console.error(`[reporte-cierre:resumen-ia] ${modelo} falló:`, cause);
     }

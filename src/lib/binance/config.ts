@@ -1,5 +1,12 @@
 export const BINANCE_REST_URL = "https://api.binance.com/api/v3";
-export const BINANCE_WS_URL = "wss://stream.binance.com:9443/stream";
+/**
+ * Sin puerto explícito (va por 443, el de HTTPS común) en vez de
+ * `wss://stream.binance.com:9443/stream` — ese puerto no estándar queda
+ * bloqueado en redes/firewalls restrictivos (comprobado: ahí la conexión
+ * moría al instante con código 1006), mientras que el 443 pasa en todos
+ * lados por ser indistinguible del resto del tráfico HTTPS del sitio.
+ */
+export const BINANCE_WS_URL = "wss://stream.binance.com/stream";
 
 /**
  * Binance devuelve 451 (bloqueo geográfico) a los pedidos que salen de IPs de

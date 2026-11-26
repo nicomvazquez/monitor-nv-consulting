@@ -17,7 +17,6 @@ export const config = {
     "/noticias/:path*",
     "/bonos/:path*",
     "/calculadora/:path*",
-    "/analisis-acciones/:path*",
     "/acciones-argentinas/:path*",
     "/acciones-internacionales/:path*",
     "/cripto/:path*",

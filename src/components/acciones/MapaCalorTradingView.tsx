@@ -27,29 +27,36 @@ const NOMBRE_FUENTE: Record<Fuente, string> = {
  * armábamos nosotros con ECharts a partir de datos de IOL. Trae su propia
  * data en vivo, agrupada por sector, tamaño por capitalización de mercado y
  * color por variación del día — no depende de ningún fetch propio.
+ *
+ * `opciones` limita qué fuentes puede elegir cada página (antes vivían las
+ * tres juntas en una página aparte, `/analisis-acciones`; ahora cada una se
+ * mete en la página de acciones que le corresponde). Con una sola opción no
+ * tiene sentido mostrar el selector, así que se oculta.
  */
-export function MapaCalorTradingView() {
-  const [fuente, setFuente] = useState<Fuente>("merval");
+export function MapaCalorTradingView({ opciones = ["merval", "todas", "sp500"], inicial }: { opciones?: Fuente[]; inicial?: Fuente }) {
+  const [fuente, setFuente] = useState<Fuente>(inicial ?? opciones[0]);
 
   return (
     <div className="flex flex-col gap-3">
       <Script id="tv-heatmap-script" src="https://widgets.tradingview-widget.com/w/en/tv-heatmap.js" type="module" strategy="afterInteractive" />
 
-      <div className="inline-flex w-fit gap-1 rounded-xl border border-border bg-card/40 p-1">
-        {(["merval", "todas", "sp500"] as const).map((opcion) => (
-          <button
-            key={opcion}
-            type="button"
-            onClick={() => setFuente(opcion)}
-            className={
-              "rounded-lg px-3 py-1.5 text-sm font-medium transition-colors " +
-              (fuente === opcion ? "bg-accent/15 text-accent" : "text-muted-foreground hover:text-foreground")
-            }
-          >
-            {NOMBRE_FUENTE[opcion]}
-          </button>
-        ))}
-      </div>
+      {opciones.length > 1 && (
+        <div className="inline-flex w-fit gap-1 rounded-xl border border-border bg-card/40 p-1">
+          {opciones.map((opcion) => (
+            <button
+              key={opcion}
+              type="button"
+              onClick={() => setFuente(opcion)}
+              className={
+                "rounded-lg px-3 py-1.5 text-sm font-medium transition-colors " +
+                (fuente === opcion ? "bg-accent/15 text-accent" : "text-muted-foreground hover:text-foreground")
+              }
+            >
+              {NOMBRE_FUENTE[opcion]}
+            </button>
+          ))}
+        </div>
+      )}
 
       {/* `key={fuente}`: fuerza a remontar el custom element al cambiar la fuente, en vez de
           confiar en que reaccione solo a un cambio de atributo post-montaje. Altura en `vh`

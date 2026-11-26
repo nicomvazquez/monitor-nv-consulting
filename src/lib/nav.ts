@@ -1,4 +1,4 @@
-import { Bank, Calculator, ChartLineUp, CurrencyBtc, Globe, House, Newspaper, Table } from "@phosphor-icons/react/dist/ssr";
+import { Bank, Calculator, CurrencyBtc, Globe, House, Newspaper, Table } from "@phosphor-icons/react/dist/ssr";
 import type { Icon } from "@phosphor-icons/react";
 
 /**
@@ -26,9 +26,13 @@ export const GRUPOS: { categoria: string; enlaces: Enlace[] }[] = [
   {
     categoria: "Acciones",
     enlaces: [
-      { href: "/analisis-acciones", label: "Análisis de acciones", descripcion: "Mapa de calor sectorizado del Panel Líder", Icono: ChartLineUp },
-      { href: "/acciones-argentinas", label: "Acciones argentinas", descripcion: "Panel Líder y General, con fundamentals", Icono: Table },
-      { href: "/acciones-internacionales", label: "Acciones internacionales", descripcion: "CEDEARs, con fundamentals de la empresa original", Icono: Globe },
+      { href: "/acciones-argentinas", label: "Acciones argentinas", descripcion: "Mapa de calor, Panel Líder y General, con fundamentals", Icono: Table },
+      {
+        href: "/acciones-internacionales",
+        label: "Acciones internacionales",
+        descripcion: "Mapa de calor del S&P 500 y CEDEARs, con fundamentals de la empresa original",
+        Icono: Globe,
+      },
     ],
   },
   {

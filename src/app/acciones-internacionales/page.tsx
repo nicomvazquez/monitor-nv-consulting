@@ -1,5 +1,6 @@
-import { Table } from "@phosphor-icons/react/dist/ssr";
+import { GridFour, Table } from "@phosphor-icons/react/dist/ssr";
 import type { Metadata } from "next";
+import { MapaCalorTradingView } from "@/components/acciones/MapaCalorTradingView";
 import { TablaAccionesCompleta } from "@/components/acciones/TablaAccionesCompleta";
 import { Modulo } from "@/components/ui/Modulo";
 import { getAccionesInternacionales } from "@/lib/iol/cotizaciones";
@@ -7,7 +8,7 @@ import type { AccionCompleta } from "@/lib/iol/types";
 
 export const metadata: Metadata = {
   title: "Acciones internacionales",
-  description: "CEDEARs operados en BYMA, con precio, variación, apertura, máximo, mínimo, puntas y volumen.",
+  description: "Mapa de calor en vivo del S&P 500 y CEDEARs operados en BYMA, con precio, variación, apertura, máximo, mínimo, puntas y volumen.",
 };
 
 async function fetchPaneles(): Promise<{ top20: AccionCompleta[]; general: AccionCompleta[]; error: string | null }> {
@@ -38,6 +39,10 @@ export default async function AccionesInternacionalesPage() {
           {error}
         </p>
       )}
+
+      <Modulo titulo="Mapa de calor" descripcion="S&P 500 — agrupado por sector, tamaño por capitalización, color por variación del día" Icono={GridFour}>
+        <MapaCalorTradingView opciones={["sp500"]} inicial="sp500" />
+      </Modulo>
 
       {!error && (
         <Modulo titulo="Cotizaciones" descripcion="Elegí el panel para ver sus CEDEARs" Icono={Table}>

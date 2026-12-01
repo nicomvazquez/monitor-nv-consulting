@@ -52,7 +52,7 @@ const styles = StyleSheet.create({
     // puede llegar a pintarse por detrás/debajo del footer en vez de cortar
     // antes. Con margen de sobra a propósito, no ajustado al pixel.
     paddingTop: 114,
-    paddingBottom: 54,
+    paddingBottom: 46,
     paddingHorizontal: 22,
     fontSize: 10.5,
     fontFamily: "Helvetica",
@@ -110,10 +110,6 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
   },
   footerMarca: { fontSize: 11, fontFamily: "Helvetica-Bold", color: TEXT },
-  // Sin `maxWidth`: mejor que el texto corto entre siempre en una sola línea
-  // (altura de footer predecible) a que se ajuste "lindo" a un ancho fijo y
-  // a veces pase a dos líneas — ver el comentario de `paddingBottom` arriba.
-  footerTexto: { fontSize: 8.5, color: MUTED, marginTop: 1.5 },
   footerDerechaTexto: { fontSize: 8.5, color: MUTED },
   seccion: { marginTop: 13 },
   tituloFila: { flexDirection: "row", alignItems: "center", gap: 5 },
@@ -256,10 +252,7 @@ function Encabezado({ fechaCierre, riesgoPais, merval }: { fechaCierre: Date; ri
 function Pie({ generadoEn }: { generadoEn: Date }) {
   return (
     <View style={styles.footer} fixed>
-      <View>
-        <Text style={styles.footerMarca}>Arata S.A.</Text>
-        <Text style={styles.footerTexto}>Uso interno, no distribuir — valores de cierre, no en vivo.</Text>
-      </View>
+      <Text style={styles.footerMarca}>Arata S.A.</Text>
       <View style={styles.headerDerecha}>
         <Text style={styles.footerDerechaTexto}>Generado el {formateadorFechaHora.format(generadoEn)} (Arg.)</Text>
         <Text style={[styles.footerDerechaTexto, { marginTop: 1.5 }]} render={({ pageNumber, totalPages }) => `Página ${pageNumber} de ${totalPages}`} />
@@ -283,7 +276,7 @@ function TituloSeccion({ titulo }: { titulo: string }) {
  * Tipografía más grande que un cuerpo de texto normal — aprovecha el
  * espacio que dejan libre las tablas compactas de "Movimientos destacados",
  * pensado para leerse de un vistazo en el celular. Adaptativa igual, por si
- * el resumen de Gemini (200-240 palabras, ver `SISTEMA_INTERNO`) se extiende.
+ * el resumen de Gemini (130-170 palabras, ver `SISTEMA_INTERNO`) se extiende.
  */
 function tamañoAdaptativo(longitud: number): { fontSize: number; lineHeight: number } {
   if (longitud > 1400) return { fontSize: 11, lineHeight: 1.32 };
@@ -291,12 +284,40 @@ function tamañoAdaptativo(longitud: number): { fontSize: number; lineHeight: nu
   return { fontSize: 14, lineHeight: 1.38 };
 }
 
+/**
+ * Tope duro de caracteres: la nota tiene que entrar siempre en una sola
+ * página (el PNG solo rasteriza la página 1, así que una segunda página
+ * simplemente desaparece), y pedirle una extensión al modelo no alcanza
+ * como garantía — a veces la respeta y a veces no. Calibrado contra el
+ * espacio real que le queda a "Lectura interna" después del resto de las
+ * secciones (con los 3 párrafos que pide `SISTEMA_INTERNO`), dejando ~120pt
+ * de margen por debajo de lo que de verdad entraría, para absorber
+ * variación en el ancho de las palabras.
+ */
+const RESUMEN_MAX_CARACTERES = 1650;
+
+/** Recorta al límite sin cortar una oración a la mitad — en el último punto adentro del tope, o si no hay uno razonablemente cerca, en la última palabra completa. */
+function limitarTexto(texto: string, maxCaracteres: number): string {
+  if (texto.length <= maxCaracteres) return texto;
+
+  const recortado = texto.slice(0, maxCaracteres);
+  const ultimoPunto = recortado.lastIndexOf(". ");
+  if (ultimoPunto > maxCaracteres * 0.6) return recortado.slice(0, ultimoPunto + 1);
+
+  const ultimoEspacio = recortado.lastIndexOf(" ");
+  return `${(ultimoEspacio > 0 ? recortado.slice(0, ultimoEspacio) : recortado).trimEnd()}…`;
+}
+
 function ResumenDia({ resumen }: { resumen: ResumenIA }) {
-  const parrafos = resumen.texto.split(/\n\s*\n/).filter((p) => p.trim().length > 0);
-  const tamaño = tamañoAdaptativo(resumen.texto.length);
+  const texto = limitarTexto(resumen.texto, RESUMEN_MAX_CARACTERES);
+  const parrafos = texto.split(/\n\s*\n/).filter((p) => p.trim().length > 0);
+  const tamaño = tamañoAdaptativo(texto.length);
 
   return (
-    <View style={styles.seccion}>
+    // `wrap={false}` en toda la sección (título + caja juntos): si por algún
+    // motivo no entrara en lo que queda de la página, pasa entera a la
+    // siguiente en vez de partirse a la mitad o dejar el título huérfano.
+    <View style={styles.seccion} wrap={false}>
       <TituloSeccion titulo="Lectura interna" />
       <View style={[styles.resumenCaja, tamaño]}>
         {parrafos.map((parrafo, i) => (

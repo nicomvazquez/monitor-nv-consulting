@@ -145,22 +145,25 @@ const SISTEMA_INTERNO =
   "tablas, sin subtítulos de sección. Tenés dos fuentes: los DATOS de cierre (números de acciones, bonos, " +
   "letras, caución, dólar, macro) y los TITULARES DE PRENSA publicados el día del cierre, ordenados por " +
   "relevancia (los marcados [cubierto por N medios] dominaron la jornada). " +
-  "Antes de escribir, pensá en silencio: de todos los datos y titulares, ¿cuáles son los 3 o 4 hechos que de " +
+  "Antes de escribir, pensá en silencio: de todos los datos y titulares, ¿cuáles son los 2 o 3 hechos que de " +
   "verdad explican el resultado de la rueda, y qué implican para los próximos días? Cruzá cada titular candidato " +
   "con los datos — un hecho solo entra si se nota en los precios. Descartá ruido y movimiento de rutina. " +
   "Reglas: usá SOLO los titulares del día provistos, nunca inventes cifras ni hechos ni uses conocimiento previo " +
   "tuyo; si un titular contradice a los datos, prevalecen los datos; no atribuyas causalidad más fuerte que la " +
   "que sugieren los titulares; no cites medios ni copies titulares textualmente; si no hay titulares relevantes, " +
   "limitate a los datos. " +
+  "Esto va en una nota de una sola página con espacio fijo para el texto — ni se corte de golpe por quedarse " +
+  "corto, ni se pase de largo: usá el espacio a pleno, con ideas bien desarrolladas, no de relleno. " +
   "Escribí exactamente tres párrafos cortos, separados por una línea en blanco, en prosa técnica y directa, sin " +
   "introducción ni cierre de relleno: " +
   "(1) Lectura rápida de la rueda — dólar, acciones, bonos y riesgo país, con las cifras más relevantes (3 a 4 " +
   "oraciones). " +
   "(2) Los 2 o 3 hechos que explican el día: qué pasó, por qué, y qué riesgo u oportunidad concreta deja abierto " +
-  "para quien sigue estos activos de cerca (5 a 7 oraciones en total). " +
+  "para quien sigue estos activos de cerca (4 a 6 oraciones en total). " +
   "(3) Cierre con una lectura hacia adelante: qué variable conviene vigilar en los próximos días y por qué, con " +
   "una posición clara (no ambigua) sobre el sesgo del mercado (2 a 3 oraciones). " +
-  "Entre 200 y 240 palabras en total — desarrollá bien cada idea, pero sin relleno ni frases vacías.";
+  "Entre 190 y 220 palabras en total, nunca más de 230 — contalas antes de responder. Cada oración tiene que " +
+  "aportar, sin relleno ni frases vacías.";
 
 function limpiar(texto: string): string {
   // Marcas de cita que dejan los modelos al buscar: 【2†L6-L10】 o [1], [2, 3].

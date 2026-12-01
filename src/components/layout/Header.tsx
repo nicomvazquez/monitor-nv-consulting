@@ -2,7 +2,7 @@ import Link from "next/link";
 import type { Session } from "next-auth";
 import type { Dolar } from "@/lib/dolarapi/types";
 import { BtcChip } from "./BtcChip";
-import { env } from "@/config/env";
+import { esPropietario } from "@/config/env";
 import { DolaresCarousel } from "@/components/dolares/DolaresCarousel";
 import { cerrarSesion, iniciarSesionGoogle } from "@/lib/auth/actions";
 import { GoogleIcon } from "@/components/ui/GoogleIcon";
@@ -78,7 +78,7 @@ export function Header({
 
           <div className="flex items-center gap-3">
             <SesionNav sesion={sesion} />
-            <MenuLateral sesion={sesion} esDueño={Boolean(env.ownerEmail) && sesion?.user?.email === env.ownerEmail} />
+            <MenuLateral sesion={sesion} esDueño={esPropietario(sesion?.user?.email)} />
           </div>
         </div>
 

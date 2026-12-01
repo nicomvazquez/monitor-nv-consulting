@@ -1,5 +1,5 @@
 import { auth } from "@/auth";
-import { env } from "@/config/env";
+import { esPropietario } from "@/config/env";
 import { obtenerReportePrivadoDiario } from "@/lib/reportes/reportePrivado";
 import { obtenerReportePngPrivado } from "@/lib/reportes/reportePngPrivado";
 
@@ -15,7 +15,7 @@ const MENSAJE_NO_LISTO = "La nota de hoy todavía no está lista — se genera s
  */
 export async function GET(request: Request) {
   const sesion = await auth();
-  if (!env.ownerEmail || sesion?.user?.email !== env.ownerEmail) {
+  if (!esPropietario(sesion?.user?.email)) {
     return new Response("No autenticado", { status: 401 });
   }
 

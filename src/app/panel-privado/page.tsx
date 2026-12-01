@@ -2,7 +2,7 @@ import { Table } from "@phosphor-icons/react/dist/ssr";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { auth } from "@/auth";
-import { env } from "@/config/env";
+import { esPropietario } from "@/config/env";
 import { getRiesgoPais } from "@/lib/argentinadatos/riesgoPais";
 import { getIndicadoresMacro } from "@/lib/bcra/macro";
 import { getCryptosCompletas } from "@/lib/binance/cryptos";
@@ -107,7 +107,7 @@ async function fetchDolarMep() {
  */
 export default async function PanelPrivadoPage() {
   const sesion = await auth();
-  if (!env.ownerEmail || sesion?.user?.email !== env.ownerEmail) notFound();
+  if (!esPropietario(sesion?.user?.email)) notFound();
 
   const [
     macroAr,

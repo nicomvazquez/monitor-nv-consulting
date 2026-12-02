@@ -301,7 +301,7 @@ function ResumenDia({ resumen }: { resumen: ResumenIA }) {
     // motivo no entrara en lo que queda de la página, pasa entera a la
     // siguiente en vez de partirse a la mitad o dejar el título huérfano.
     <View style={styles.seccion} wrap={false}>
-      <TituloSeccion titulo="Lectura interna" />
+      <TituloSeccion titulo="Resumen del día" />
       <View style={[styles.resumenCaja, tamaño]}>
         {parrafos.map((parrafo, i) => (
           <Text key={i} style={i > 0 ? styles.resumenParrafoSiguiente : undefined}>
@@ -431,7 +431,7 @@ function TablaOperadas({ titulo, datos, error }: { titulo: string; datos: FilaCo
  * (ver `Encabezado`), después el resto de los índices (sin repetir el
  * Merval), después dólares, después "Movimientos destacados" (las 5 más
  * operadas de acciones/bonos/CEDEARs, una tabla al lado de la otra, cada
- * una con su color) y la lectura con IA ("Lectura interna", tono analítico
+ * una con su color) y la lectura con IA ("Resumen del día", tono analítico
  * — ver `resumenIA.ts`) al final. Sin cripto ni commodities a propósito —
  * no entran en el enfoque de este reporte.
  */

@@ -13,7 +13,7 @@ export interface ReportePrivado {
 }
 
 /**
- * Tope de caracteres que se le va probando a "Lectura interna" hasta que el
+ * Tope de caracteres que se le va probando a "Resumen del día" hasta que el
  * PDF entre en una sola página — `undefined` primero (el texto completo,
  * por si ya entra tal cual) y después cada vez más chico. No son números
  * calculados a mano (eso falló antes): acá lo único que importa es que
@@ -41,7 +41,7 @@ function contarPaginasPdf(pdf: Buffer): number | null {
  * Genera el PDF probando `TOPES_RESUMEN` de mayor a menor hasta que el
  * resultado mida una sola página de verdad (no una estimación) — si ningún
  * tope alcanza (no debería pasar nunca: hasta 300 caracteres es casi nada),
- * el último recurso es sacar "Lectura interna" del todo, ya que el resto
+ * el último recurso es sacar "Resumen del día" del todo, ya que el resto
  * del reporte por sí solo entra siempre.
  */
 async function renderizarConUnaSolaPagina(datos: DatosReporte, resumen: ResumenIA | null): Promise<Buffer> {

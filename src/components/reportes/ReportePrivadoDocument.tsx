@@ -285,33 +285,16 @@ function tamañoAdaptativo(longitud: number): { fontSize: number; lineHeight: nu
 }
 
 /**
- * Tope duro de caracteres: la nota tiene que entrar siempre en una sola
- * página (el PNG solo rasteriza la página 1, así que una segunda página
- * simplemente desaparece), y pedirle una extensión al modelo no alcanza
- * como garantía — a veces la respeta y a veces no. Calibrado contra el
- * espacio real que le queda a "Lectura interna" después del resto de las
- * secciones (con los 3 párrafos que pide `SISTEMA_INTERNO`), dejando ~120pt
- * de margen por debajo de lo que de verdad entraría, para absorber
- * variación en el ancho de las palabras.
+ * No recorta nada acá — a diferencia de antes, calcular a mano cuánto texto
+ * entraba resultó poco confiable (dependía de estimar ancho de palabras y
+ * alto de línea, y se equivocó más de una vez). Quien genera el reporte
+ * (`reportePrivado.tsx`) ya midió el PDF real contra el límite de una
+ * página y le pasa a este componente un `resumen.texto` que sabe que entra
+ * — acá solo queda ajustar la tipografía al largo que llega.
  */
-const RESUMEN_MAX_CARACTERES = 1650;
-
-/** Recorta al límite sin cortar una oración a la mitad — en el último punto adentro del tope, o si no hay uno razonablemente cerca, en la última palabra completa. */
-function limitarTexto(texto: string, maxCaracteres: number): string {
-  if (texto.length <= maxCaracteres) return texto;
-
-  const recortado = texto.slice(0, maxCaracteres);
-  const ultimoPunto = recortado.lastIndexOf(". ");
-  if (ultimoPunto > maxCaracteres * 0.6) return recortado.slice(0, ultimoPunto + 1);
-
-  const ultimoEspacio = recortado.lastIndexOf(" ");
-  return `${(ultimoEspacio > 0 ? recortado.slice(0, ultimoEspacio) : recortado).trimEnd()}…`;
-}
-
 function ResumenDia({ resumen }: { resumen: ResumenIA }) {
-  const texto = limitarTexto(resumen.texto, RESUMEN_MAX_CARACTERES);
-  const parrafos = texto.split(/\n\s*\n/).filter((p) => p.trim().length > 0);
-  const tamaño = tamañoAdaptativo(texto.length);
+  const parrafos = resumen.texto.split(/\n\s*\n/).filter((p) => p.trim().length > 0);
+  const tamaño = tamañoAdaptativo(resumen.texto.length);
 
   return (
     // `wrap={false}` en toda la sección (título + caja juntos): si por algún

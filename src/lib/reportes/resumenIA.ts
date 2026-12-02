@@ -165,6 +165,26 @@ const SISTEMA_INTERNO =
   "Entre 190 y 220 palabras en total, nunca más de 230 — contalas antes de responder. Cada oración tiene que " +
   "aportar, sin relleno ni frases vacías.";
 
+/**
+ * Recorta al límite sin cortar una oración a la mitad — en el último punto
+ * adentro del tope, o si no hay uno razonablemente cerca, en la última
+ * palabra completa. La usa `reportePrivado.tsx` para que la nota interna
+ * entre siempre en una sola página: mide el PDF generado de verdad contra
+ * el espacio disponible y, si no entra, va probando acá con topes cada vez
+ * más chicos hasta que entre — esto no decide por sí solo cuánto hace falta
+ * recortar, solo sabe cortar prolijo una vez que se lo piden.
+ */
+export function limitarTexto(texto: string, maxCaracteres: number): string {
+  if (texto.length <= maxCaracteres) return texto;
+
+  const recortado = texto.slice(0, maxCaracteres);
+  const ultimoPunto = recortado.lastIndexOf(". ");
+  if (ultimoPunto > maxCaracteres * 0.5) return recortado.slice(0, ultimoPunto + 1);
+
+  const ultimoEspacio = recortado.lastIndexOf(" ");
+  return `${(ultimoEspacio > 0 ? recortado.slice(0, ultimoEspacio) : recortado).trimEnd()}…`;
+}
+
 function limpiar(texto: string): string {
   // Marcas de cita que dejan los modelos al buscar: 【2†L6-L10】 o [1], [2, 3].
   return texto

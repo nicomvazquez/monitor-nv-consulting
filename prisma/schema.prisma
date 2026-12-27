@@ -30,6 +30,23 @@ model User {
 }
 
 /**
+ * Un registro por cada login exitoso — a diferencia de `User.ultimoAcceso`
+ * (que solo guarda el último), esto deja un historial completo. Se guarda
+ * `userEmail` suelto (no una relación a `User`) a propósito: si en el futuro
+ * se borra el usuario, el historial de accesos sigue existiendo para
+ * auditoría. Se escribe desde el callback `signIn` de `auth.ts`.
+ */
+model LoginEvent {
+  id        String   @id @default(cuid())
+  userEmail String
+  ip        String?
+  userAgent String?
+  creadoEn  DateTime @default(now())
+
+  @@index([userEmail])
+}
+
+/**
  * Cronograma de pagos de un bono, guardado la primera vez que alguien lo
  * pide — ver `lib/docta/cashflow.ts`. A diferencia del cache de 24hs de
  * Next (`next: { revalidate }`), esto es permanente: el cronograma de un

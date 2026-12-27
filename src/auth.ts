@@ -1,6 +1,13 @@
 import NextAuth from "next-auth";
 import Google from "next-auth/providers/google";
+import { headers } from "next/headers";
 import { prisma } from "@/lib/db/prisma";
+
+/** IP real del cliente en Vercel: la conexión le llega al runtime desde el proxy de Vercel, así que `request.ip` no sirve — hay que leerla del header que arma Vercel. Si hay varias (proxies encadenados), la primera es la del cliente. */
+async function ipDelCliente(): Promise<string | null> {
+  const lista = (await headers()).get("x-forwarded-for");
+  return lista ? lista.split(",")[0]!.trim() : null;
+}
 
 /**
  * Login con Google únicamente (sin contraseñas que gestionar). La sesión
@@ -31,10 +38,13 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
     // afuera de la cuenta por un problema de la base sería peor que simplemente no haber guardado el registro.
     async signIn({ user }) {
       if (!user.email) return true;
+      const email = user.email;
+      const [ip, agente] = await Promise.all([ipDelCliente(), headers().then((h) => h.get("user-agent"))]);
+
       await prisma.user
         .upsert({
-          where: { email: user.email },
-          create: { email: user.email, name: user.name ?? null, image: user.image ?? null },
+          where: { email },
+          create: { email, name: user.name ?? null, image: user.image ?? null },
           // `?? undefined` (no `?? null`): si Google no manda nombre/foto en este login puntual, Prisma
           // omite esos campos del UPDATE en vez de pisar un valor bueno que ya estaba guardado con null.
           update: { name: user.name ?? undefined, image: user.image ?? undefined, ultimoAcceso: new Date() },
@@ -42,6 +52,13 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
         .catch((cause) => {
           console.error("[auth] no se pudo guardar el usuario", cause);
         });
+
+      // Historial de accesos (ver `LoginEvent` en el schema) — separado del upsert de arriba
+      // a propósito: aunque fallara, no tiene que impedir ni el login ni el guardado del usuario.
+      await prisma.loginEvent.create({ data: { userEmail: email, ip, userAgent: agente } }).catch((cause) => {
+        console.error("[auth] no se pudo guardar el login event", cause);
+      });
+
       return true;
     },
   },

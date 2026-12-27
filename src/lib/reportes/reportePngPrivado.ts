@@ -1,7 +1,8 @@
 import { pdfToPng } from "pdf-to-png-converter";
 import { obtenerReportePrivadoDiario } from "./reportePrivado";
 
-const ESCALA = 2;
+/** Mismo criterio que `reportePng.ts`: la página ya está definida al tamaño final en píxeles (historia de Instagram), así que escala 1 alcanza. */
+const ESCALA = 1;
 
 export interface ReportePngPrivado {
   png: Buffer;

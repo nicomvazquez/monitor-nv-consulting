@@ -1,11 +1,12 @@
-import type { ResumenIA } from "./resumenIA";
+import type { Titular } from "./noticias";
 import { renderToBuffer } from "@react-pdf/renderer";
 import { ReportePrivadoDocument } from "@/components/reportes/ReportePrivadoDocument";
 import type { DatosReporte } from "./datosReporte";
 import { getFechaUltimoCierre } from "@/lib/iol/market-hours";
 import { guardarReportePrivado, leerReportePrivado } from "./almacenamiento";
 import { getDatosReporte } from "./datosReporte";
-import { getResumenIA, limitarTexto } from "./resumenIA";
+import { getTitulares } from "./noticias";
+import { temasDinamicos } from "./resumenIA";
 
 export interface ReportePrivado {
   pdf: Buffer;
@@ -13,14 +14,15 @@ export interface ReportePrivado {
 }
 
 /**
- * Tope de caracteres que se le va probando a "Resumen del día" hasta que el
- * PDF entre en una sola página — `undefined` primero (el texto completo,
- * por si ya entra tal cual) y después cada vez más chico. No son números
- * calculados a mano (eso falló antes): acá lo único que importa es que
- * midamos el resultado real contra cada intento, no que el primer tope ya
- * sea el correcto.
+ * Cantidad de noticias que se le va probando a "Noticias más relevantes"
+ * hasta que el PDF entre en una sola página — de mayor a menor, porque
+ * `getTitulares` ya las devuelve ordenadas por relevancia (más cobertura de
+ * prensa primero): si hay que recortar, se pierden las menos relevantes, no
+ * las primeras. No son números calculados a mano (eso falló antes con el
+ * resumen de IA): acá lo único que importa es que midamos el resultado real
+ * contra cada intento, no que el primer tope ya sea el correcto.
  */
-const TOPES_RESUMEN = [undefined, 1600, 1200, 900, 650, 450, 300] as const;
+const TOPES_NOTICIAS = [12, 10, 8, 6, 4, 2, 0] as const;
 
 /**
  * Cuenta páginas leyendo el PDF como texto: pdfkit (lo que usa
@@ -38,32 +40,35 @@ function contarPaginasPdf(pdf: Buffer): number | null {
 }
 
 /**
- * Genera el PDF probando `TOPES_RESUMEN` de mayor a menor hasta que el
+ * Genera el PDF probando `TOPES_NOTICIAS` de mayor a menor hasta que el
  * resultado mida una sola página de verdad (no una estimación) — si ningún
- * tope alcanza (no debería pasar nunca: hasta 300 caracteres es casi nada),
- * el último recurso es sacar "Resumen del día" del todo, ya que el resto
- * del reporte por sí solo entra siempre.
+ * tope alcanza (no debería pasar nunca: hasta 0 noticias el resto del
+ * reporte por sí solo entra siempre), el último recurso es publicar sin
+ * "Noticias más relevantes".
  */
-async function renderizarConUnaSolaPagina(datos: DatosReporte, resumen: ResumenIA | null): Promise<Buffer> {
-  if (!resumen) return renderToBuffer(<ReportePrivadoDocument datos={datos} resumen={null} />);
-
+async function renderizarConUnaSolaPagina(datos: DatosReporte, titulares: Titular[]): Promise<Buffer> {
   let ultimoIntento: Buffer | null = null;
-  for (const tope of TOPES_RESUMEN) {
-    const recortado: ResumenIA = tope === undefined ? resumen : { ...resumen, texto: limitarTexto(resumen.texto, tope) };
-    const pdf = await renderToBuffer(<ReportePrivadoDocument datos={datos} resumen={recortado} />);
+  for (const tope of TOPES_NOTICIAS) {
+    const recortadas = titulares.slice(0, tope);
+    const pdf = await renderToBuffer(<ReportePrivadoDocument datos={datos} noticias={recortadas} />);
     ultimoIntento = pdf;
     if (contarPaginasPdf(pdf) === 1) return pdf;
   }
 
-  console.error("[reporte-privado] ningún recorte del resumen entró en una página; se publica sin \"Lectura interna\"");
-  return ultimoIntento ?? renderToBuffer(<ReportePrivadoDocument datos={datos} resumen={null} />);
+  console.error("[reporte-privado] ninguna cantidad de noticias entró en una página; se publica sin \"Noticias más relevantes\"");
+  return ultimoIntento ?? renderToBuffer(<ReportePrivadoDocument datos={datos} noticias={[]} />);
 }
 
-/** Mismos datos que el reporte público (`getDatosReporte`) — lo único propio acá es el resumen, redactado con el prompt "interno" (ver `resumenIA.ts`). */
+/**
+ * Mismos datos que el reporte público (`getDatosReporte`) — lo único propio
+ * acá son las noticias: a diferencia del reporte público, la nota interna no
+ * le pide a Gemini un resumen, muestra los titulares del día en bruto (ver
+ * `ReportePrivadoDocument`), así que alcanza con `getTitulares` directo.
+ */
 async function generar(): Promise<ReportePrivado> {
   const datos = await getDatosReporte();
-  const resumen = await getResumenIA(datos, "interno");
-  const pdf = await renderizarConUnaSolaPagina(datos, resumen);
+  const titulares = await getTitulares(datos.fechaCierre, temasDinamicos(datos));
+  const pdf = await renderizarConUnaSolaPagina(datos, titulares);
   return { pdf, fechaCierre: datos.fechaCierre };
 }
 

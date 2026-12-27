@@ -70,8 +70,10 @@ function mayorMovimiento(filas: FilaCotizacion[] | null): FilaCotizacion | null 
  * del Panel Líder y el CEDEAR que más se movieron hoy — ata la "investigación"
  * a lo que de verdad pasó en la rueda, no solo a temas genéricos. Se ignoran
  * movimientos chicos (ruido de todos los días, no amerita una búsqueda aparte).
+ * Exportada: también la usa `reportePrivado.tsx` para traer las noticias de
+ * la nota interna ("Noticias más relevantes"), sin pasar por Gemini.
  */
-function temasDinamicos(datos: DatosReporte): string[] {
+export function temasDinamicos(datos: DatosReporte): string[] {
   return [mayorMovimiento(datos.panelLider.datos), mayorMovimiento(datos.cedears.datos)]
     .filter((f): f is FilaCotizacion => f !== null && Math.abs(f.variacionPorcentual ?? 0) >= UMBRAL_MOVIMIENTO_RELEVANTE)
     .map((f) => `${f.descripcion} noticias`);
@@ -131,60 +133,6 @@ const SISTEMA_PUBLICO =
   "qué conviene mirar en los próximos días (2 a 3 oraciones). " +
   "Entre 200 y 240 palabras en total — desarrollá bien cada idea, pero sin relleno ni frases vacías.";
 
-/**
- * Mismas fuentes y mismas reglas anti-invención que `SISTEMA_PUBLICO` — la
- * diferencia es el destinatario: acá es una nota de trabajo interna para un
- * analista (no para difundir), así que puede ser más técnica, más directa
- * marcando riesgos/oportunidades, y cerrar con una lectura/toma de posición
- * en vez de quedarse solo en "qué pasó".
- */
-const SISTEMA_INTERNO =
-  "Sos un analista de mercados argentino redactando una nota interna de trabajo (uso propio, no para publicar) " +
-  "a partir del cierre de rueda de hoy. Español rioplatense, técnico pero directo — podés dar por sentado que " +
-  "quien lee sabe de mercados, así que no hace falta explicar conceptos básicos. Sin markdown, sin listas, sin " +
-  "tablas, sin subtítulos de sección. Tenés dos fuentes: los DATOS de cierre (números de acciones, bonos, " +
-  "letras, caución, dólar, macro) y los TITULARES DE PRENSA publicados el día del cierre, ordenados por " +
-  "relevancia (los marcados [cubierto por N medios] dominaron la jornada). " +
-  "Antes de escribir, pensá en silencio: de todos los datos y titulares, ¿cuáles son los 2 o 3 hechos que de " +
-  "verdad explican el resultado de la rueda, y qué implican para los próximos días? Cruzá cada titular candidato " +
-  "con los datos — un hecho solo entra si se nota en los precios. Descartá ruido y movimiento de rutina. " +
-  "Reglas: usá SOLO los titulares del día provistos, nunca inventes cifras ni hechos ni uses conocimiento previo " +
-  "tuyo; si un titular contradice a los datos, prevalecen los datos; no atribuyas causalidad más fuerte que la " +
-  "que sugieren los titulares; no cites medios ni copies titulares textualmente; si no hay titulares relevantes, " +
-  "limitate a los datos. " +
-  "Esto va en una nota de una sola página con espacio fijo para el texto — ni se corte de golpe por quedarse " +
-  "corto, ni se pase de largo: usá el espacio a pleno, con ideas bien desarrolladas, no de relleno. " +
-  "Escribí exactamente tres párrafos cortos, separados por una línea en blanco, en prosa técnica y directa, sin " +
-  "introducción ni cierre de relleno: " +
-  "(1) Lectura rápida de la rueda — dólar, acciones, bonos y riesgo país, con las cifras más relevantes (3 a 4 " +
-  "oraciones). " +
-  "(2) Los 2 o 3 hechos que explican el día: qué pasó, por qué, y qué riesgo u oportunidad concreta deja abierto " +
-  "para quien sigue estos activos de cerca (4 a 6 oraciones en total). " +
-  "(3) Cierre con una lectura hacia adelante: qué variable conviene vigilar en los próximos días y por qué, con " +
-  "una posición clara (no ambigua) sobre el sesgo del mercado (2 a 3 oraciones). " +
-  "Entre 190 y 220 palabras en total, nunca más de 230 — contalas antes de responder. Cada oración tiene que " +
-  "aportar, sin relleno ni frases vacías.";
-
-/**
- * Recorta al límite sin cortar una oración a la mitad — en el último punto
- * adentro del tope, o si no hay uno razonablemente cerca, en la última
- * palabra completa. La usa `reportePrivado.tsx` para que la nota interna
- * entre siempre en una sola página: mide el PDF generado de verdad contra
- * el espacio disponible y, si no entra, va probando acá con topes cada vez
- * más chicos hasta que entre — esto no decide por sí solo cuánto hace falta
- * recortar, solo sabe cortar prolijo una vez que se lo piden.
- */
-export function limitarTexto(texto: string, maxCaracteres: number): string {
-  if (texto.length <= maxCaracteres) return texto;
-
-  const recortado = texto.slice(0, maxCaracteres);
-  const ultimoPunto = recortado.lastIndexOf(". ");
-  if (ultimoPunto > maxCaracteres * 0.5) return recortado.slice(0, ultimoPunto + 1);
-
-  const ultimoEspacio = recortado.lastIndexOf(" ");
-  return `${(ultimoEspacio > 0 ? recortado.slice(0, ultimoEspacio) : recortado).trimEnd()}…`;
-}
-
 function limpiar(texto: string): string {
   // Marcas de cita que dejan los modelos al buscar: 【2†L6-L10】 o [1], [2, 3].
   return texto
@@ -235,7 +183,6 @@ async function pedirGemini(
   titulares: Titular[],
   modelo: string,
   timeoutMs: number,
-  sistema: string,
 ): Promise<ResumenIA> {
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) throw new Error("Falta GEMINI_API_KEY");
@@ -245,7 +192,7 @@ async function pedirGemini(
     headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
     body: JSON.stringify({
       model: modelo,
-      input: `${sistema}
+      input: `${SISTEMA_PUBLICO}
 
 DATOS DE LA RUEDA:
 ${armarDatos(datos, titulares)}`,
@@ -271,16 +218,19 @@ ${armarDatos(datos, titulares)}`,
  * noticias — Gemini no busca por su cuenta: la búsqueda integrada da 429 en
  * el plan gratuito, así que el contexto extra lo trae el servidor. Sin clave
  * o si falla, devuelve null y el PDF se arma sin esta sección.
+ *
+ * Solo la usa el reporte público (ver `reporteDiario.tsx`): la nota interna
+ * (`reportePrivado.tsx`) ya no lleva un resumen redactado por IA, muestra
+ * los titulares en bruto — ver `temasDinamicos` + `getTitulares`.
  */
-export async function getResumenIA(datos: DatosReporte, estilo: "publico" | "interno" = "publico"): Promise<ResumenIA | null> {
+export async function getResumenIA(datos: DatosReporte): Promise<ResumenIA | null> {
   if (!process.env.GEMINI_API_KEY) return null;
 
   const titulares = await getTitulares(datos.fechaCierre, temasDinamicos(datos));
-  const sistema = estilo === "interno" ? SISTEMA_INTERNO : SISTEMA_PUBLICO;
 
   for (const { modelo, timeoutMs } of MODELOS) {
     try {
-      return await pedirGemini(datos, titulares, modelo, timeoutMs, sistema);
+      return await pedirGemini(datos, titulares, modelo, timeoutMs);
     } catch (cause) {
       console.error(`[reporte-cierre:resumen-ia] ${modelo} falló:`, cause);
     }

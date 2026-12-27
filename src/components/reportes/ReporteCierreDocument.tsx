@@ -9,6 +9,7 @@ import { ajustarCurva, evaluarCurva, type Punto } from "@/lib/regresion";
 import type { DatosReporte, Resultado } from "@/lib/reportes/datosReporte";
 import type { ResumenIA } from "@/lib/reportes/resumenIA";
 import type { FilaCotizacion } from "@/lib/types";
+import { ESCALA_ALTO, TAMANIO_HISTORIA, escalarEstilos, escalarValor } from "./tamanioHistoria";
 
 /**
  * Mismo archivo que usa `Logo.tsx` en el sitio. Se lee a un Buffer (en vez de
@@ -41,7 +42,12 @@ const POSITIVO_SOFT = "#1A2A24";
 const NEGATIVO = "#F87171";
 const NEGATIVO_SOFT = "#2E2020";
 
-const styles = StyleSheet.create({
+// Cada valor espacial de esta hoja (fontSize, padding, border, gap, etc. —
+// ver `escalarEstilos`) está pensado en la proporción de una hoja A4, el
+// tamaño de página original de este reporte antes de pasar a tamaño
+// historia de Instagram (ver `tamanioHistoria.ts`): se escala entera abajo,
+// una sola vez, en vez de reafinar cada número a mano de nuevo.
+const ESTILOS_A4 = StyleSheet.create({
   page: {
     backgroundColor: BG,
     paddingTop: 46,
@@ -167,6 +173,8 @@ const styles = StyleSheet.create({
   curvaTitulo: { fontSize: 10, fontFamily: "Helvetica-Bold", color: ACCENT, marginBottom: 4 },
 });
 
+const styles = escalarEstilos(ESTILOS_A4);
+
 const formateadorFechaHora = new Intl.DateTimeFormat("es-AR", {
   dateStyle: "long",
   timeStyle: "short",
@@ -252,7 +260,7 @@ function Pie() {
 /** Título de sección con una pequeña barra de acento: todas las secciones comparten el mismo color (ver `ACCENT`). */
 function TituloSeccion({ titulo }: { titulo: string }) {
   return (
-    <View style={{ marginBottom: 4 }}>
+    <View style={{ marginBottom: escalarValor(4, ESCALA_ALTO) }}>
       <View style={styles.tituloFila}>
         <View style={styles.tituloBarra} />
         <Text style={styles.seccionTitulo}>{titulo}</Text>
@@ -268,10 +276,10 @@ function TituloSeccion({ titulo }: { titulo: string }) {
  * extiende de más, para que igual entre en una sola página.
  */
 function tamañoAdaptativo(longitud: number): { fontSize: number; lineHeight: number } {
-  if (longitud > 2200) return { fontSize: 8.25, lineHeight: 1.31 };
-  if (longitud > 1700) return { fontSize: 9, lineHeight: 1.33 };
-  if (longitud > 1200) return { fontSize: 10, lineHeight: 1.36 };
-  return { fontSize: 10.75, lineHeight: 1.41 };
+  if (longitud > 2200) return { fontSize: escalarValor(8.25), lineHeight: 1.31 };
+  if (longitud > 1700) return { fontSize: escalarValor(9), lineHeight: 1.33 };
+  if (longitud > 1200) return { fontSize: escalarValor(10), lineHeight: 1.36 };
+  return { fontSize: escalarValor(10.75), lineHeight: 1.41 };
 }
 
 function ResumenDia({ resumen }: { resumen: ResumenIA }) {
@@ -397,12 +405,12 @@ function TarjetasCotizacion({ resultado }: { resultado: Resultado<FilaCotizacion
   );
 }
 
-const CURVA_ANCHO = 250;
-const CURVA_ALTO = 102;
-const CURVA_PAD_IZQ = 29;
-const CURVA_PAD_DER = 10;
-const CURVA_PAD_ARRIBA = 13;
-const CURVA_PAD_ABAJO = 12.5;
+const CURVA_ANCHO = escalarValor(250);
+const CURVA_ALTO = escalarValor(102, ESCALA_ALTO);
+const CURVA_PAD_IZQ = escalarValor(29);
+const CURVA_PAD_DER = escalarValor(10);
+const CURVA_PAD_ARRIBA = escalarValor(13, ESCALA_ALTO);
+const CURVA_PAD_ABAJO = escalarValor(12.5, ESCALA_ALTO);
 const CURVA_GRIDLINES = 3;
 const CURVA_MUESTRAS = 24;
 
@@ -491,20 +499,20 @@ function CurvaBonosPdf({ filas, seccion, titulo }: { filas: BonoFila[]; seccion:
                 x2={CURVA_ANCHO - CURVA_PAD_DER}
                 y2={y}
                 stroke={BORDER}
-                strokeWidth={0.75}
+                strokeWidth={escalarValor(0.75)}
               />
-              <Text x={CURVA_PAD_IZQ - 5} y={y + 2.65} textAnchor="end" style={{ fontSize: 7.25, fill: MUTED }}>
+              <Text x={CURVA_PAD_IZQ - escalarValor(5)} y={y + escalarValor(2.65, ESCALA_ALTO)} textAnchor="end" style={{ fontSize: escalarValor(7.25), fill: MUTED }}>
                 {valor.toFixed(1)}%
               </Text>
             </G>
           ))}
 
-          <Path d={curvaPath} fill="none" stroke={ACCENT} strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round" />
+          <Path d={curvaPath} fill="none" stroke={ACCENT} strokeWidth={escalarValor(2.5)} strokeLinecap="round" strokeLinejoin="round" />
 
           {coords.map((c) => (
             <G key={c.ticker}>
-              <Circle cx={c.cx} cy={c.cy} r={4.15} fill={c.barato ? TEXT : MUTED} stroke={BG} strokeWidth={1.35} />
-              <Text x={c.cx} y={c.cy - 8.75} textAnchor="middle" style={{ fontSize: 7.25, fill: TEXT, fontFamily: "Helvetica-Bold" }}>
+              <Circle cx={c.cx} cy={c.cy} r={escalarValor(4.15)} fill={c.barato ? TEXT : MUTED} stroke={BG} strokeWidth={escalarValor(1.35)} />
+              <Text x={c.cx} y={c.cy - escalarValor(8.75, ESCALA_ALTO)} textAnchor="middle" style={{ fontSize: escalarValor(7.25), fill: TEXT, fontFamily: "Helvetica-Bold" }}>
                 {c.ticker}
               </Text>
             </G>
@@ -537,7 +545,7 @@ export function ReporteCierreDocument({ datos, resumen }: { datos: DatosReporte;
       title={`Reporte de cierre - ${datos.generadoEn.toLocaleDateString("es-AR")}`}
       author="Monitor"
     >
-      <Page size="A4" style={styles.page}>
+      <Page size={TAMANIO_HISTORIA} style={styles.page}>
         <Encabezado
           generadoEn={datos.generadoEn}
           fechaCierre={datos.fechaCierre}

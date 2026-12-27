@@ -2,16 +2,18 @@ import { Document, Font, Page, StyleSheet, Text, View } from "@react-pdf/rendere
 import type { Dolar } from "@/lib/dolarapi/types";
 import { formatPrice } from "@/lib/format";
 import type { DatosReporte, Resultado } from "@/lib/reportes/datosReporte";
-import type { ResumenIA } from "@/lib/reportes/resumenIA";
+import type { Titular } from "@/lib/reportes/noticias";
 import type { FilaCotizacion } from "@/lib/types";
+import { ESCALA_ALTO, TAMANIO_HISTORIA, escalarEstilos, escalarValor } from "./tamanioHistoria";
 
 /**
  * Variante privada del reporte de cierre (ver `ReporteCierreDocument.tsx`,
  * sin tocarlo): misma fuente de datos y misma paleta de colores que el
  * reporte público, pero con marca ("Arata", solo texto, sin logo), otro
- * orden de secciones y resumen propio ("tono interno", ver `resumenIA.ts`)
- * para uso de trabajo — nunca se publica ni se descarga desde una ruta
- * pública (ver `/panel-privado`).
+ * orden de secciones y, en vez del resumen redactado por IA del reporte
+ * público, los titulares de prensa del día en bruto ("Noticias más
+ * relevantes", ver `noticias.ts`) — para uso de trabajo, nunca se publica ni
+ * se descarga desde una ruta pública (ver `/panel-privado`).
  */
 const BG = "#020617";
 const CARD = "#0E1424";
@@ -44,7 +46,12 @@ interface Categoria {
  */
 const CATEGORIA_DESTACADOS: Categoria = { color: ACCENT, soft: "#13293D" };
 
-const styles = StyleSheet.create({
+// Cada valor espacial de esta hoja (fontSize, padding, border, gap, etc. —
+// ver `escalarEstilos`) está pensado en la proporción de una hoja A4, el
+// tamaño de página original de este reporte antes de pasar a tamaño
+// historia de Instagram (ver `tamanioHistoria.ts`): se escala entera abajo,
+// una sola vez, en vez de reafinar cada número a mano de nuevo.
+const ESTILOS_A4 = StyleSheet.create({
   page: {
     backgroundColor: BG,
     // `paddingBottom` tiene que ser más alto que la altura real del footer
@@ -145,15 +152,18 @@ const styles = StyleSheet.create({
   sinDatos: { fontSize: 9.5, color: MUTED, fontStyle: "italic", paddingVertical: 6 },
   grid3: { flexDirection: "row", gap: 10 },
   grid3Col: { flex: 1, minWidth: 0 },
-  resumenCaja: {
+  noticiasCaja: {
     borderRadius: 8,
     borderLeftWidth: 3.5,
     borderLeftColor: ACCENT,
     backgroundColor: CARD,
-    paddingVertical: 7,
+    paddingVertical: 2,
     paddingHorizontal: 14,
   },
-  resumenParrafoSiguiente: { marginTop: 6 },
+  noticiaFila: { paddingVertical: 7 },
+  noticiaFilaSiguiente: { borderTopWidth: 0.6, borderTopColor: BORDER },
+  noticiaTitulo: { fontFamily: "Helvetica-Bold", color: TEXT },
+  noticiaFuente: { color: MUTED, marginTop: 2 },
   tarjetasFila: { flexDirection: "row", gap: 7 },
   tarjetaDolar: {
     flex: 1,
@@ -188,6 +198,8 @@ const styles = StyleSheet.create({
   tarjetaIndiceVariacion: { alignSelf: "flex-start", fontSize: 9.5, marginTop: 4 },
 });
 
+const styles = escalarEstilos(ESTILOS_A4);
+
 // Corto a propósito (no "30 de noviembre de 2026, 19:32"): el footer tiene que entrar siempre en
 // una sola línea sin importar el mes — ver el comentario de `paddingBottom` en los estilos.
 const formateadorFechaHora = new Intl.DateTimeFormat("es-AR", {
@@ -199,6 +211,9 @@ const formateadorFechaHora = new Intl.DateTimeFormat("es-AR", {
 function formatFechaCierre(fechaCierre: Date): string {
   return new Intl.DateTimeFormat("es-AR", { dateStyle: "long", timeZone: "UTC" }).format(fechaCierre);
 }
+
+/** Mismo formato que usa `armarDatos` en `resumenIA.ts` para citar un titular — consistente entre el prompt de la IA (reporte público) y lo que se ve acá (reporte privado). */
+const formateadorDiaMes = new Intl.DateTimeFormat("es-AR", { day: "2-digit", month: "2-digit", timeZone: "America/Argentina/Buenos_Aires" });
 
 function VariacionChip({ variacion }: { variacion: number | null }) {
   if (variacion === null) return <Text style={styles.celdaMuted}>-</Text>;
@@ -255,7 +270,7 @@ function Pie({ generadoEn }: { generadoEn: Date }) {
       <Text style={styles.footerMarca}>Arata S.A.</Text>
       <View style={styles.headerDerecha}>
         <Text style={styles.footerDerechaTexto}>Generado el {formateadorFechaHora.format(generadoEn)} (Arg.)</Text>
-        <Text style={[styles.footerDerechaTexto, { marginTop: 1.5 }]} render={({ pageNumber, totalPages }) => `Página ${pageNumber} de ${totalPages}`} />
+        <Text style={[styles.footerDerechaTexto, { marginTop: escalarValor(1.5, ESCALA_ALTO) }]} render={({ pageNumber, totalPages }) => `Página ${pageNumber} de ${totalPages}`} />
       </View>
     </View>
   );
@@ -263,7 +278,7 @@ function Pie({ generadoEn }: { generadoEn: Date }) {
 
 function TituloSeccion({ titulo }: { titulo: string }) {
   return (
-    <View style={{ marginBottom: 6 }}>
+    <View style={{ marginBottom: escalarValor(6, ESCALA_ALTO) }}>
       <View style={styles.tituloFila}>
         <View style={styles.tituloBarra} />
         <Text style={styles.seccionTitulo}>{titulo}</Text>
@@ -273,40 +288,53 @@ function TituloSeccion({ titulo }: { titulo: string }) {
 }
 
 /**
- * Tipografía más grande que un cuerpo de texto normal — aprovecha el
- * espacio que dejan libre las tablas compactas de "Movimientos destacados",
- * pensado para leerse de un vistazo en el celular. Adaptativa igual, por si
- * el resumen de Gemini (130-170 palabras, ver `SISTEMA_INTERNO`) se extiende.
+ * Cuantas menos noticias haya (días flojos de prensa financiera), más
+ * grande la tipografía — mismo criterio que tenía el resumen de IA al que
+ * reemplaza esta sección: usar el espacio disponible en vez de dejarlo en
+ * blanco. Con muchas noticias se achica, para que sigan entrando todas en
+ * una sola página.
  */
-function tamañoAdaptativo(longitud: number): { fontSize: number; lineHeight: number } {
-  if (longitud > 1400) return { fontSize: 11, lineHeight: 1.32 };
-  if (longitud > 900) return { fontSize: 12.5, lineHeight: 1.35 };
-  return { fontSize: 14, lineHeight: 1.38 };
+function tamañoAdaptativoNoticias(cantidad: number): { titulo: { fontSize: number; lineHeight: number }; fuente: { fontSize: number } } {
+  const base = cantidad > 9 ? 11 : cantidad > 6 ? 12.5 : cantidad > 3 ? 14.5 : 17;
+  return { titulo: { fontSize: escalarValor(base), lineHeight: 1.3 }, fuente: { fontSize: escalarValor(base * 0.6) } };
 }
 
 /**
- * No recorta nada acá — a diferencia de antes, calcular a mano cuánto texto
- * entraba resultó poco confiable (dependía de estimar ancho de palabras y
- * alto de línea, y se equivocó más de una vez). Quien genera el reporte
- * (`reportePrivado.tsx`) ya midió el PDF real contra el límite de una
- * página y le pasa a este componente un `resumen.texto` que sabe que entra
- * — acá solo queda ajustar la tipografía al largo que llega.
+ * Reemplaza al resumen redactado por IA ("Resumen del día" del reporte
+ * público): acá se muestran los titulares de prensa del día tal cual (ver
+ * `getTitulares` en `noticias.ts`), ya ordenados por relevancia (más
+ * cobertura de medios primero) — sin pasar por Gemini. Lo que varía para
+ * entrar en una sola página es la CANTIDAD de noticias, no el tamaño de un
+ * texto: esa cantidad la decide `reportePrivado.tsx` (mismo criterio que
+ * antes, midiendo el PDF real, no estimando).
  */
-function ResumenDia({ resumen }: { resumen: ResumenIA }) {
-  const parrafos = resumen.texto.split(/\n\s*\n/).filter((p) => p.trim().length > 0);
-  const tamaño = tamañoAdaptativo(resumen.texto.length);
+function NoticiasDestacadas({ noticias }: { noticias: Titular[] }) {
+  if (noticias.length === 0) {
+    return (
+      <View style={styles.seccion} wrap={false}>
+        <TituloSeccion titulo="Noticias más relevantes" />
+        <SinDatos error="No se encontraron noticias financieras relevantes del día." />
+      </View>
+    );
+  }
+
+  const tamaño = tamañoAdaptativoNoticias(noticias.length);
 
   return (
     // `wrap={false}` en toda la sección (título + caja juntos): si por algún
     // motivo no entrara en lo que queda de la página, pasa entera a la
     // siguiente en vez de partirse a la mitad o dejar el título huérfano.
     <View style={styles.seccion} wrap={false}>
-      <TituloSeccion titulo="Resumen del día" />
-      <View style={[styles.resumenCaja, tamaño]}>
-        {parrafos.map((parrafo, i) => (
-          <Text key={i} style={i > 0 ? styles.resumenParrafoSiguiente : undefined}>
-            {parrafo.trim()}
-          </Text>
+      <TituloSeccion titulo="Noticias más relevantes" />
+      <View style={styles.noticiasCaja}>
+        {noticias.map((noticia, i) => (
+          <View key={`${i}-${noticia.titulo}`} style={[styles.noticiaFila, i > 0 ? styles.noticiaFilaSiguiente : undefined]}>
+            <Text style={[styles.noticiaTitulo, tamaño.titulo]}>{noticia.titulo}</Text>
+            <Text style={[styles.noticiaFuente, tamaño.fuente]}>
+              {[noticia.medio, formateadorDiaMes.format(noticia.fecha)].filter(Boolean).join(" · ")}
+              {noticia.cobertura > 1 ? ` · cubierta por ${noticia.cobertura} medios` : ""}
+            </Text>
+          </View>
         ))}
       </View>
     </View>
@@ -417,7 +445,7 @@ function TablaOperadas({ titulo, datos, error }: { titulo: string; datos: FilaCo
         {filas && filas.length > 0 ? (
           <FilasCotizacion filas={filas} />
         ) : (
-          <View style={{ paddingHorizontal: 9.5 }}>
+          <View style={{ paddingHorizontal: escalarValor(9.5) }}>
             <SinDatos error={error} />
           </View>
         )}
@@ -431,11 +459,11 @@ function TablaOperadas({ titulo, datos, error }: { titulo: string; datos: FilaCo
  * (ver `Encabezado`), después el resto de los índices (sin repetir el
  * Merval), después dólares, después "Movimientos destacados" (las 5 más
  * operadas de acciones/bonos/CEDEARs, una tabla al lado de la otra, cada
- * una con su color) y la lectura con IA ("Resumen del día", tono analítico
- * — ver `resumenIA.ts`) al final. Sin cripto ni commodities a propósito —
- * no entran en el enfoque de este reporte.
+ * una con su color) y los titulares de prensa del día ("Noticias más
+ * relevantes", ver `NoticiasDestacadas`) al final. Sin cripto ni commodities
+ * a propósito — no entran en el enfoque de este reporte.
  */
-export function ReportePrivadoDocument({ datos, resumen }: { datos: DatosReporte; resumen: ResumenIA | null }) {
+export function ReportePrivadoDocument({ datos, noticias }: { datos: DatosReporte; noticias: Titular[] }) {
   const merval = datos.indices.datos?.find((item) => esMerval(item.simbolo)) ?? null;
   const otrosIndices: Resultado<FilaCotizacion[]> = {
     datos: datos.indices.datos ? datos.indices.datos.filter((item) => !esMerval(item.simbolo)) : null,
@@ -444,7 +472,7 @@ export function ReportePrivadoDocument({ datos, resumen }: { datos: DatosReporte
 
   return (
     <Document title={`Nota interna - ${datos.generadoEn.toLocaleDateString("es-AR")}`} author="Arata">
-      <Page size="A4" style={styles.page}>
+      <Page size={TAMANIO_HISTORIA} style={styles.page}>
         <Encabezado fechaCierre={datos.fechaCierre} riesgoPais={datos.riesgoPais.datos} merval={merval} />
         <Pie generadoEn={datos.generadoEn} />
 
@@ -467,7 +495,7 @@ export function ReportePrivadoDocument({ datos, resumen }: { datos: DatosReporte
           </View>
         </View>
 
-        {resumen && <ResumenDia resumen={resumen} />}
+        <NoticiasDestacadas noticias={noticias} />
       </Page>
     </Document>
   );

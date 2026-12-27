@@ -64,11 +64,6 @@ export function revalidateSecondsPara(mercadoAbierto: boolean): number {
   return mercadoAbierto ? REVALIDATE_SECONDS_MERCADO_ABIERTO : REVALIDATE_SECONDS_MERCADO_CERRADO;
 }
 
-/** Fecha de hoy en Buenos Aires como "YYYY-MM-DD", sin hora. */
-export function fechaHoyArgentina(date: Date = new Date()): string {
-  return partesFecha(date).fechaISO;
-}
-
 /**
  * Próximo día hábil después de `date` (fin de semana y feriados nacionales
  * excluidos) como "YYYY-MM-DD" — la liquidación "24hs" (la más común/líquida)

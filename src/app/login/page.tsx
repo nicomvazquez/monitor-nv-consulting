@@ -9,11 +9,34 @@ export const metadata: Metadata = {
   description: "Iniciá sesión con tu cuenta de Google para acceder a Noticias, la Calculadora de bonos y el reporte diario.",
 };
 
-/** A dónde volver después de loguearse — lo arma `proxy.ts` al redirigir acá; sin eso, vuelve a la home. */
+/**
+ * A dónde volver después de loguearse — lo arma `proxy.ts` al redirigir acá;
+ * sin eso, vuelve a la home. Rechaza no solo lo que no empiece con "/" sino
+ * también "//lo-que-sea" (una URL protocol-relative: el navegador la resuelve
+ * contra OTRO host, aunque "empiece con /") — si no, alguien podría mandar un
+ * link a `/login?callbackUrl=//sitio-trucho.com` y, después de un login
+ * legítimo con Google en el dominio real, terminar mandando a la víctima
+ * (ya logueada) a un sitio externo.
+ */
 function callbackUrlDesde(searchParams: Record<string, string | string[] | undefined>): string {
   const valor = searchParams.callbackUrl;
   const url = Array.isArray(valor) ? valor[0] : valor;
-  return url && url.startsWith("/") ? url : "/";
+  return url && url.startsWith("/") && !url.startsWith("//") ? url : "/";
+}
+
+/** Mensajes en español para los códigos de error que puede mandar Auth.js por `?error=` al fallar el login — ver https://authjs.dev/reference/core/types#errorpagecallback. */
+const ERRORES_LOGIN: Record<string, string> = {
+  AccessDenied: "Cancelaste el acceso con Google o tu cuenta no tiene permiso para entrar.",
+  OAuthAccountNotLinked: "Ese email ya está asociado a otra forma de inicio de sesión.",
+  Verification: "El link de verificación venció o ya se usó.",
+  Configuration: "Hay un problema de configuración del servidor. Probá de nuevo en un rato.",
+};
+
+function mensajeError(searchParams: Record<string, string | string[] | undefined>): string | null {
+  const valor = searchParams.error;
+  const codigo = Array.isArray(valor) ? valor[0] : valor;
+  if (!codigo) return null;
+  return ERRORES_LOGIN[codigo] ?? "No se pudo iniciar sesión. Probá de nuevo.";
 }
 
 export default async function LoginPage({
@@ -22,7 +45,9 @@ export default async function LoginPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const sesion = await auth();
-  const callbackUrl = callbackUrlDesde(await searchParams);
+  const params = await searchParams;
+  const callbackUrl = callbackUrlDesde(params);
+  const error = mensajeError(params);
   if (sesion) redirect(callbackUrl);
 
   return (
@@ -36,6 +61,10 @@ export default async function LoginPage({
         <p className="mt-2 text-sm text-muted-foreground">
           Noticias, la calculadora de bonos y el reporte diario requieren una cuenta. La home queda siempre disponible sin loguearte.
         </p>
+
+        {error && (
+          <p className="mt-4 rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-sm text-red-400">{error}</p>
+        )}
 
         <form
           action={async () => {

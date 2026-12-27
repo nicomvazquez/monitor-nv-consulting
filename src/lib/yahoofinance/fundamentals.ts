@@ -103,3 +103,55 @@ export async function getHistorialPrecio(simbolo: string, meses = 6, sufijo = ".
     return [];
   }
 }
+
+export interface PuntoOhlcvYahoo {
+  fecha: string;
+  apertura: number;
+  maximo: number;
+  minimo: number;
+  cierre: number;
+  volumen: number | null;
+}
+
+/**
+ * Igual que `getHistorialPrecio`, pero sin descartar apertura/máximo/mínimo/volumen
+ * (`yahooFinance.chart` ya los trae; `getHistorialPrecio` solo se queda con el
+ * cierre porque es lo único que necesita `GraficoCotizacion`). Esto es lo que
+ * necesita `equityAnalytics.calcularIndicadoresTecnicos` (RSI, EMAs, ATR%,
+ * RVOL, drawdown) para el detalle de un papel puntual en `/acciones-argentinas` —
+ * 13 meses por defecto: alcanza para EMA 200 (~200 ruedas) y para el drawdown
+ * de 52 semanas (~252 ruedas) con margen para feriados/días sin operar.
+ */
+export async function getHistoricoOhlcv(simbolo: string, meses = 13, sufijo = ".BA"): Promise<PuntoOhlcvYahoo[]> {
+  try {
+    const hasta = new Date();
+    const desde = new Date(hasta);
+    desde.setMonth(desde.getMonth() - meses);
+
+    const { quotes } = await yahooFinance.chart(`${simbolo}${sufijo}`, {
+      period1: desde,
+      period2: hasta,
+      interval: "1d",
+    });
+
+    const puntos = quotes
+      .filter(
+        (cotizacion): cotizacion is typeof cotizacion & { open: number; high: number; low: number; close: number } =>
+          cotizacion.open != null && cotizacion.high != null && cotizacion.low != null && cotizacion.close != null,
+      )
+      .map((cotizacion) => ({
+        fecha: cotizacion.date.toISOString().slice(0, 10),
+        apertura: cotizacion.open,
+        maximo: cotizacion.high,
+        minimo: cotizacion.low,
+        cierre: cotizacion.close,
+        volumen: cotizacion.volume ?? null,
+      }));
+
+    if (puntos.length === 0) console.error(`[historico-ohlcv] ${simbolo}: yahooFinance.chart devolvió 0 puntos usables`);
+    return puntos;
+  } catch (cause) {
+    console.error(`[historico-ohlcv] ${simbolo}`, cause);
+    return [];
+  }
+}

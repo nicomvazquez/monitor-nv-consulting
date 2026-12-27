@@ -27,6 +27,9 @@ export const env = {
   get coingeckoApiKey() {
     return requireEnv("COINGECKO_API_KEY");
   },
+  get indecApiToken() {
+    return requireEnv("INDEC_API_TOKEN");
+  },
   /**
    * Lista (no un solo mail) a propósito: más de una persona puede necesitar
    * entrar a `/panel-privado`. Separados por coma en una sola variable

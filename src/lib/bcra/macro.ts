@@ -1,8 +1,8 @@
 import { getUva } from "@/lib/argentinadatos/uva";
-import { BCRA_BASE_URL, MACRO_IDS, REVALIDATE_SECONDS_MACRO } from "./config";
+import { BCRA_BASE_URL, ID_UVA_SINTETICO, MACRO_GRUPOS_LOCAL, MACRO_IDS, REVALIDATE_SECONDS_MACRO } from "./config";
 import type { BcraMonetariasResponse, BcraVariable } from "./types";
 
-async function getVariablesBcra(): Promise<BcraVariable[]> {
+async function getVariablesBcra(ids: readonly number[]): Promise<BcraVariable[]> {
   const response = await fetch(`${BCRA_BASE_URL}/monetarias`, {
     next: { revalidate: REVALIDATE_SECONDS_MACRO },
   });
@@ -12,22 +12,19 @@ async function getVariablesBcra(): Promise<BcraVariable[]> {
   }
 
   const { results } = (await response.json()) as BcraMonetariasResponse;
-  const orden = new Map(MACRO_IDS.map((id, indice) => [id as number, indice]));
+  const orden = new Map(ids.map((id, indice) => [id, indice]));
 
   return results
     .filter((variable) => orden.has(variable.idVariable))
     .sort((a, b) => orden.get(a.idVariable)! - orden.get(b.idVariable)!);
 }
 
-/** No es una variable real del BCRA (idVariable negativo a propósito, para no colisionar con ningún id real). */
-const ID_UVA_SINTETICO = -1;
-
 /**
  * UVA no es del BCRA sino de ArgentinaDatos (`lib/argentinadatos/uva.ts`),
- * pero se arma como si fuera una `BcraVariable` más para que
- * `IndicadoresMacro`/`MacroCard` la rendericen gratis, sin tocar ese componente.
- * Best-effort aparte del resto: si falla, no tira abajo el panel entero, solo
- * no se agrega esta fila.
+ * pero se arma como si fuera una `BcraVariable` más para que los componentes
+ * de macro la rendericen gratis, sin tratarla como caso especial. Best-effort
+ * aparte del resto: si falla, no tira abajo el panel entero, solo no se
+ * agrega esta fila.
  */
 async function getUvaComoVariable(): Promise<BcraVariable | null> {
   try {
@@ -50,7 +47,16 @@ async function getUvaComoVariable(): Promise<BcraVariable | null> {
   }
 }
 
+/** Set compacto (sidebar/panel privado) — ver `IndicadoresMacro`. */
 export async function getIndicadoresMacro(): Promise<BcraVariable[]> {
-  const [variables, uva] = await Promise.all([getVariablesBcra(), getUvaComoVariable()]);
+  const [variables, uva] = await Promise.all([getVariablesBcra(MACRO_IDS), getUvaComoVariable()]);
+  return uva ? [...variables, uva] : variables;
+}
+
+const MACRO_IDS_LOCAL_COMPLETO = MACRO_GRUPOS_LOCAL.flatMap((grupo) => grupo.ids).filter((id) => id !== ID_UVA_SINTETICO);
+
+/** Set ampliado (pestaña "Local" de `/macro`) — ver `MacroLocalPanel`. */
+export async function getIndicadoresMacroLocalCompleto(): Promise<BcraVariable[]> {
+  const [variables, uva] = await Promise.all([getVariablesBcra(MACRO_IDS_LOCAL_COMPLETO), getUvaComoVariable()]);
   return uva ? [...variables, uva] : variables;
 }

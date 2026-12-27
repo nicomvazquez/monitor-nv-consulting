@@ -1,4 +1,4 @@
-import { Skeleton, SkeletonModulo } from "@/components/ui/Skeleton";
+import { Skeleton } from "@/components/ui/Skeleton";
 
 export default function AccionesArgentinasLoading() {
   return (
@@ -7,7 +7,15 @@ export default function AccionesArgentinasLoading() {
         <Skeleton className="h-6 w-60 sm:h-7" />
         <Skeleton className="h-3.5 w-96 max-w-full" />
       </div>
-      <SkeletonModulo filas={12} />
+
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        {Array.from({ length: 4 }).map((_, i) => (
+          <Skeleton key={i} className="h-[140px] w-full rounded-xl" />
+        ))}
+      </div>
+
+      <Skeleton className="h-24 w-full rounded-xl" />
+      <Skeleton className="h-96 w-full rounded-lg" />
     </main>
   );
 }

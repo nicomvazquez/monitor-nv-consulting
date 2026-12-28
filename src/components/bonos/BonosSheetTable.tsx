@@ -1,6 +1,7 @@
 import { Fragment } from "react";
 import type { BonoFila } from "@/lib/googlesheets/types";
 import { formatPrice } from "@/lib/format";
+import { SimularEnCalcLink } from "./SimularEnCalcLink";
 
 const COLUMNAS = [
   "Ticker",
@@ -12,6 +13,7 @@ const COLUMNAS = [
   "Duration",
   "Dur. mod.",
   "Convexidad",
+  "",
 ];
 
 function capitalizar(texto: string): string {
@@ -22,7 +24,13 @@ function celda(valor: number | null, sufijo = ""): string {
   return valor !== null ? `${formatPrice(valor)}${sufijo}` : "-";
 }
 
-export function BonosSheetTable({ filas }: { filas: BonoFila[] }) {
+interface BonosSheetTableProps {
+  filas: BonoFila[];
+  /** Abre el drawer de sensibilidad (paridad, current yield, matriz ±200/±400pb) con el precio de esta fila. Omitido en tablas que no lo necesitan (ej. el reporte PDF reusa el mismo tipo de fila en otro contexto). */
+  onVerSensibilidad?: (ticker: string, precioSucio: number) => void;
+}
+
+export function BonosSheetTable({ filas, onVerSensibilidad }: BonosSheetTableProps) {
   if (filas.length === 0) {
     return <p className="text-sm text-muted-foreground">No hay datos para mostrar.</p>;
   }
@@ -86,6 +94,20 @@ export function BonosSheetTable({ filas }: { filas: BonoFila[] }) {
                   </td>
                   <td className="px-2 py-1 sm:px-3 sm:py-2 text-right font-mono tabular-nums text-foreground/90">
                     {celda(fila.convexidad)}
+                  </td>
+                  <td className="px-2 py-1 sm:px-3 sm:py-2 text-right">
+                    <div className="flex items-center justify-end gap-2">
+                      {onVerSensibilidad && fila.precioUsd !== null && (
+                        <button
+                          type="button"
+                          onClick={() => onVerSensibilidad(fila.ticker, fila.precioUsd as number)}
+                          className="text-[0.7rem] font-medium text-muted-foreground transition-colors hover:text-accent"
+                        >
+                          Sensibilidad
+                        </button>
+                      )}
+                      <SimularEnCalcLink ticker={fila.ticker} compacto />
+                    </div>
                   </td>
                 </tr>
               </Fragment>

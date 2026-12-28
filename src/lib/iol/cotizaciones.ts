@@ -96,6 +96,31 @@ export async function getAccionesArgentinas(panel: "lider" | "general", modo: Mo
     .map((item) => aAccionCompleta(item, modo, mercadoAbierto));
 }
 
+export interface AccionConPanel {
+  accion: AccionCompleta;
+  panel: "lider" | "general";
+}
+
+/**
+ * Busca un símbolo puntual en Panel Líder + Panel General (en paralelo) —
+ * para la ficha individual de `/acciones-argentinas/[simbolo]`, que no tiene
+ * (ni necesita) un endpoint de IOL por símbolo propio. Devuelve también en
+ * qué panel está (para el badge "Panel Líder"/"Panel General" de la ficha).
+ * `null` si el símbolo no está en ninguno de los dos.
+ */
+export async function getAccionPorSimbolo(simbolo: string, modo: ModoPrecio = "auto"): Promise<AccionConPanel | null> {
+  const simboloNormalizado = simbolo.toUpperCase();
+  const [lider, general] = await Promise.all([getAccionesArgentinas("lider", modo), getAccionesArgentinas("general", modo)]);
+
+  const enLider = lider.find((accion) => accion.simbolo === simboloNormalizado);
+  if (enLider) return { accion: enLider, panel: "lider" };
+
+  const enGeneral = general.find((accion) => accion.simbolo === simboloNormalizado);
+  if (enGeneral) return { accion: enGeneral, panel: "general" };
+
+  return null;
+}
+
 /**
  * Para `/acciones-internacionales`: todos los campos de `getAccionesArgentinas`,
  * pero sobre el panel de CEDEARs — "top20" son los más operados del día,
@@ -119,6 +144,24 @@ export async function getAccionesInternacionales(modo: ModoPrecio = "auto"): Pro
   const ordenar = (lista: typeof enPesos) => lista.sort((a, b) => a.simbolo.localeCompare(b.simbolo)).map((item) => aAccionCompleta(item, modo, mercadoAbierto));
 
   return { top20: ordenar(top20), general: ordenar(enPesos) };
+}
+
+/**
+ * Busca un CEDEAR puntual para la ficha de `/acciones-internacionales/[simbolo]`
+ * — `general` de `getAccionesInternacionales` ya es el universo completo (el
+ * mismo panel del que sale `top20`, sin recortar), así que alcanza con
+ * buscar ahí adentro en vez de pedir dos paneles. `enTop20` sirve para el
+ * badge "20 más operados hoy" en la ficha. `null` si el símbolo no está en
+ * el panel de CEDEARs en pesos.
+ */
+export async function getCedearPorSimbolo(simbolo: string, modo: ModoPrecio = "auto"): Promise<{ accion: AccionCompleta; enTop20: boolean } | null> {
+  const simboloNormalizado = simbolo.toUpperCase();
+  const { top20, general } = await getAccionesInternacionales(modo);
+
+  const accion = general.find((item) => item.simbolo === simboloNormalizado);
+  if (!accion) return null;
+
+  return { accion, enTop20: top20.some((item) => item.simbolo === simboloNormalizado) };
 }
 
 export async function getBonosSoberanosDolaresMep(modo: ModoPrecio = "auto"): Promise<FilaCotizacion[]> {

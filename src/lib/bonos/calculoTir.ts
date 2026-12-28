@@ -53,6 +53,20 @@ function valorPresente(flujos: { dias: number; flujo: number }[], tir: number): 
   return flujos.reduce((suma, f) => suma + f.flujo / (1 + tir) ** (f.dias / DIAS_ANIO), 0);
 }
 
+/** `null` si a `fechaLiquidacionIso` no queda ningún pago futuro — mismo criterio de corte que usa `calcularTirDesdeCashflow`, factoreado para que la matriz de sensibilidad descuente exactamente los mismos flujos. */
+function flujosFuturosDescontables(
+  cashflow: FlujoBono[],
+  fechaLiquidacionIso: string,
+): { dias: number; flujo: number }[] | null {
+  const fechaLiquidacion = aFechaUTC(fechaLiquidacionIso);
+  const futuros = cashflow
+    .filter((f) => aFechaUTC(f.fecha).getTime() > fechaLiquidacion.getTime())
+    .sort((a, b) => aFechaUTC(a.fecha).getTime() - aFechaUTC(b.fecha).getTime());
+
+  if (futuros.length === 0) return null;
+  return futuros.map((f) => ({ dias: diasEntre(fechaLiquidacion, aFechaUTC(f.fecha)), flujo: f.flujo }));
+}
+
 /**
  * TIR efectiva anual (convención XIRR: descuento día a día desde la fecha de
  * liquidación, no por período de cupón fijo) tal que el valor presente de
@@ -95,9 +109,9 @@ export function calcularTirDesdeCashflow(
     .filter((f) => aFechaUTC(f.fecha).getTime() > fechaLiquidacion.getTime())
     .sort((a, b) => aFechaUTC(a.fecha).getTime() - aFechaUTC(b.fecha).getTime());
 
-  if (futuros.length === 0) return null;
+  const flujosDescuento = flujosFuturosDescontables(cashflow, fechaLiquidacionIso);
+  if (flujosDescuento === null) return null;
 
-  const flujosDescuento = futuros.map((f) => ({ dias: diasEntre(fechaLiquidacion, aFechaUTC(f.fecha)), flujo: f.flujo }));
   const tir = resolverTir(flujosDescuento, precioSucio);
   const pvs = flujosDescuento.map((f) => ({ ...f, pv: f.flujo / (1 + tir) ** (f.dias / DIAS_ANIO) }));
 
@@ -135,6 +149,62 @@ export function calcularTirDesdeCashflow(
     valorResidual,
     diasAlVencimiento: Math.round(diasEntre(fechaLiquidacion, aFechaUTC(futuros[futuros.length - 1].fecha))),
   };
+}
+
+/** Paridad: cuánto paga el mercado por cada 100 de valor técnico (residual) del bono — por encima de 100 cotiza "sobre la par", por debajo "bajo la par". Usa precio limpio (sin interés corrido), convención estándar de la plaza local. */
+export function calcularParidad(resultado: Pick<ResultadoCalculoTir, "precioLimpio" | "valorResidual">): number | null {
+  if (resultado.valorResidual <= 0) return null;
+  return (resultado.precioLimpio / resultado.valorResidual) * 100;
+}
+
+/**
+ * Current yield: cupón de interés que cobra en los próximos 12 meses desde la
+ * liquidación, como porcentaje del precio sucio pagado — a diferencia de la
+ * TIR, no anualiza compuesto ni cuenta la amortización de capital, solo el
+ * ingreso corriente por interés. `null` si no quedan pagos futuros.
+ */
+export function calcularCurrentYield(cashflow: FlujoBono[], fechaLiquidacionIso: string, precioSucio: number): number | null {
+  if (precioSucio <= 0) return null;
+  const fechaLiquidacion = aFechaUTC(fechaLiquidacionIso);
+  const interesProximos12Meses = cashflow
+    .filter((f) => {
+      const dias = diasEntre(fechaLiquidacion, aFechaUTC(f.fecha));
+      return dias > 0 && dias <= DIAS_ANIO;
+    })
+    .reduce((suma, f) => suma + f.interes, 0);
+
+  return (interesProximos12Meses / precioSucio) * 100;
+}
+
+const SHOCKS_PB_SENSIBILIDAD = [-400, -200, 0, 200, 400] as const;
+
+export interface PuntoSensibilidad {
+  shockPb: (typeof SHOCKS_PB_SENSIBILIDAD)[number];
+  precio: number;
+  /** Variación porcentual del precio respecto del precio de hoy (shock 0). */
+  variacionPrecioPct: number;
+}
+
+/**
+ * Matriz de sensibilidad de precio ante shocks paralelos de ±200/±400 puntos
+ * básicos sobre la TIR vigente — recalcula el precio descontando el mismo
+ * cashflow futuro a la tasa desplazada, no una aproximación por duration (más
+ * precisa para shocks grandes, donde la convexidad pesa). `null` si no quedan
+ * pagos futuros a la fecha de liquidación.
+ */
+export function calcularMatrizSensibilidad(
+  cashflow: FlujoBono[],
+  fechaLiquidacionIso: string,
+  tirVigente: number,
+  precioSucio: number,
+): PuntoSensibilidad[] | null {
+  const flujosDescuento = flujosFuturosDescontables(cashflow, fechaLiquidacionIso);
+  if (flujosDescuento === null) return null;
+
+  return SHOCKS_PB_SENSIBILIDAD.map((shockPb) => {
+    const precio = shockPb === 0 ? precioSucio : valorPresente(flujosDescuento, tirVigente + shockPb / 10_000);
+    return { shockPb, precio, variacionPrecioPct: (precio / precioSucio - 1) * 100 };
+  });
 }
 
 export interface ResumenInversion {

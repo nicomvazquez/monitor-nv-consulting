@@ -1,10 +1,18 @@
 "use client";
 
 import { DownloadSimple, MagnifyingGlass, X } from "@phosphor-icons/react/dist/ssr";
-import { SECTORES_BYMA, type SectorByma } from "@/lib/iol/sectoresByma";
 
-export type Universo = "lider" | "general" | "favoritas" | "adr";
 export type VistaTabla = "operativa" | "tecnica";
+
+/** Una pestaña de universo (panel) del screener — página-específica: cada página arma su propia lista (ver `PanelAccionesArgentinas`/`PanelAccionesInternacionales`). */
+export interface TabUniverso {
+  id: string;
+  etiqueta: string;
+  cantidad?: number;
+  deshabilitado?: boolean;
+  titulo?: string;
+}
+
 export type FiltroRapido = "con_puntas" | "con_actividad" | "gap_alcista" | "cerca_maximo" | "mayor_actividad";
 
 export const FILTROS_RAPIDOS: { id: FiltroRapido; etiqueta: string }[] = [
@@ -66,13 +74,12 @@ function BotonUniverso({
  * el filtrado/ordenamiento no quede duplicado en dos componentes.
  */
 export function ScreenerToolbar({
+  tabs,
   universo,
   onCambiarUniverso,
-  contadorLider,
-  contadorGeneral,
-  contadorFavoritas,
   busqueda,
   onCambiarBusqueda,
+  sectores,
   sector,
   onCambiarSector,
   filtrosActivos,
@@ -81,15 +88,14 @@ export function ScreenerToolbar({
   onCambiarVista,
   onExportarCsv,
 }: {
-  universo: Universo;
-  onCambiarUniverso: (universo: Universo) => void;
-  contadorLider: number;
-  contadorGeneral: number;
-  contadorFavoritas: number;
+  tabs: TabUniverso[];
+  universo: string;
+  onCambiarUniverso: (universo: string) => void;
   busqueda: string;
   onCambiarBusqueda: (valor: string) => void;
-  sector: SectorByma | "todos";
-  onCambiarSector: (valor: SectorByma | "todos") => void;
+  sectores: readonly string[];
+  sector: string;
+  onCambiarSector: (valor: string) => void;
   filtrosActivos: Set<FiltroRapido>;
   onAlternarFiltro: (filtro: FiltroRapido) => void;
   vista: VistaTabla;
@@ -99,26 +105,17 @@ export function ScreenerToolbar({
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center gap-1 rounded-xl border border-border bg-card/40 p-1">
-        <BotonUniverso etiqueta="Panel Líder" cantidad={contadorLider} activo={universo === "lider"} onClick={() => onCambiarUniverso("lider")} />
-        <BotonUniverso
-          etiqueta="Panel General"
-          cantidad={contadorGeneral}
-          activo={universo === "general"}
-          onClick={() => onCambiarUniverso("general")}
-        />
-        <BotonUniverso
-          etiqueta="★ Favoritas"
-          cantidad={contadorFavoritas}
-          activo={universo === "favoritas"}
-          onClick={() => onCambiarUniverso("favoritas")}
-        />
-        <BotonUniverso
-          etiqueta="ADRs / Arbitraje"
-          activo={universo === "adr"}
-          deshabilitado
-          titulo="Todavía no hay un feed de ADRs conectado en la app — queda preparado para cuando se agregue"
-          onClick={() => onCambiarUniverso("adr")}
-        />
+        {tabs.map((tab) => (
+          <BotonUniverso
+            key={tab.id}
+            etiqueta={tab.etiqueta}
+            cantidad={tab.cantidad}
+            activo={universo === tab.id}
+            deshabilitado={tab.deshabilitado}
+            titulo={tab.titulo}
+            onClick={() => onCambiarUniverso(tab.id)}
+          />
+        ))}
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
@@ -146,12 +143,12 @@ export function ScreenerToolbar({
 
         <select
           value={sector}
-          onChange={(evento) => onCambiarSector(evento.target.value as SectorByma | "todos")}
+          onChange={(evento) => onCambiarSector(evento.target.value)}
           aria-label="Filtrar por sector económico"
           className={claseCampo}
         >
           <option value="todos">Todos los sectores</option>
-          {SECTORES_BYMA.map((sectorOpcion) => (
+          {sectores.map((sectorOpcion) => (
             <option key={sectorOpcion} value={sectorOpcion}>
               {sectorOpcion}
             </option>

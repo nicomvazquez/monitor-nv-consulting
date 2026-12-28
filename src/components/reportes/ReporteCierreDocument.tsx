@@ -424,11 +424,11 @@ function escalar(valor: number, min: number, max: number, destinoMin: number, de
 }
 
 /**
- * Versión del gráfico de `BonosCurvaChart` (TIR vs. duration, con curva de
+ * Versión del gráfico de `CurvaRendimientoChart` (TIR vs. duration, con curva de
  * regresión) dibujada con las primitivas SVG de `@react-pdf/renderer` en vez
  * de `<svg>` de HTML — react-pdf no renderiza DOM, necesita sus propios
  * componentes `Svg`/`Path`/`Line`/`Circle`. Mismo criterio de color que
- * `BonosCurvaChart` del sitio: la curva y "barato" van en el color de texto
+ * `CurvaRendimientoChart` del sitio: la curva y "barato" van en el color de texto
  * principal (más visibles), "caro" en el muted — el verde/rojo del reporte
  * se reserva para variaciones de precio reales, no para esta señal de
  * valuación relativa. Sin tabla de detalle ni leyenda de stats debajo (a

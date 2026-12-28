@@ -67,5 +67,5 @@ export function CriptoCompletaLivePanel({ inicial }: { inicial: CriptoCompleta[]
     };
   }, []);
 
-  return <TablaCriptoCompleta datos={items} rutaBase="/cripto" />;
+  return <TablaCriptoCompleta datos={items} rutaBase="/tokenomics" />;
 }

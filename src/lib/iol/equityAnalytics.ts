@@ -286,6 +286,31 @@ export function calcularEma(cierres: number[], periodo: number): number | null {
   return ema;
 }
 
+/** Media móvil simple sobre los últimos `periodo` cierres. `null` si no hay suficientes puntos. */
+export function calcularSma(cierres: number[], periodo: number): number | null {
+  if (cierres.length < periodo) return null;
+  const ventana = cierres.slice(-periodo);
+  return ventana.reduce((acumulado, valor) => acumulado + valor, 0) / periodo;
+}
+
+/**
+ * Igual que `calcularEma`, pero devuelve el valor en cada rueda (no solo el
+ * último) — para dibujar la EMA como overlay en un gráfico. `null` en los
+ * índices anteriores a la semilla (todavía no hay suficientes cierres).
+ */
+export function calcularSerieEma(cierres: number[], periodo: number): (number | null)[] {
+  const serie = new Array<number | null>(cierres.length).fill(null);
+  if (cierres.length < periodo) return serie;
+  const k = 2 / (periodo + 1);
+  let ema = cierres.slice(0, periodo).reduce((acumulado, valor) => acumulado + valor, 0) / periodo;
+  serie[periodo - 1] = ema;
+  for (let i = periodo; i < cierres.length; i++) {
+    ema = cierres[i] * k + ema * (1 - k);
+    serie[i] = ema;
+  }
+  return serie;
+}
+
 /** Volumen relativo: volumen de hoy sobre el promedio de los últimos `volumenesPrevios` (ya recortados a la ventana deseada, ej. 20 ruedas). `null` si falta el dato de hoy o no hay ventana previa con volumen. */
 export function calcularRvol(volumenHoy: number | null | undefined, volumenesPrevios: number[]): number | null {
   const validos = volumenesPrevios.filter((volumen): volumen is number => volumen != null && volumen > 0);

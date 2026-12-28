@@ -1,6 +1,8 @@
 import { formatPrice, formatVolumen } from "@/lib/format";
 import type { Fundamentals } from "@/lib/yahoofinance/fundamentals";
+import { calcularEvEbitda, estadoDividendo, formatearRecomendacion } from "@/lib/yahoofinance/stockDetailAnalytics";
 
+/** Todos los montos de estas secciones vienen en la moneda del balance de la empresa (`financialCurrency`, normalmente ARS para BYMA) — se aclara una sola vez en el pie de la pestaña en vez de repetirla en cada fila. */
 function monto(valor: number | null | undefined): string {
   if (valor === null || valor === undefined) return "-";
   return `$${formatVolumen(valor)}`;
@@ -14,13 +16,6 @@ function numero(valor: number | null | undefined, decimales = 2): string {
 function porcentaje(valor: number | null | undefined): string {
   if (valor === null || valor === undefined) return "-";
   return `${(valor * 100).toLocaleString("es-AR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%`;
-}
-
-function fecha(valor: Date | string | null | undefined): string {
-  if (!valor) return "-";
-  const d = new Date(valor);
-  if (Number.isNaN(d.getTime())) return "-";
-  return d.toLocaleDateString("es-AR", { day: "2-digit", month: "2-digit", year: "numeric" });
 }
 
 export interface Campo {
@@ -50,6 +45,7 @@ export function construirSecciones(datos: Fundamentals): Seccion[] {
         { etiqueta: "PEG ratio", valor: numero(dks?.pegRatio) },
         { etiqueta: "Beta", valor: numero(sd?.beta) },
         { etiqueta: "Enterprise value", valor: monto(dks?.enterpriseValue) },
+        { etiqueta: "EV / EBITDA", valor: numero(calcularEvEbitda(dks?.enterpriseToEbitda, dks?.enterpriseValue, fd?.ebitda)) },
       ],
     },
     {
@@ -101,7 +97,7 @@ export function construirSecciones(datos: Fundamentals): Seccion[] {
         { etiqueta: "Dividendo por acción", valor: sd?.dividendRate !== undefined ? formatPrice(sd.dividendRate) : "-" },
         { etiqueta: "Dividend yield", valor: porcentaje(sd?.dividendYield) },
         { etiqueta: "Payout ratio", valor: porcentaje(sd?.payoutRatio) },
-        { etiqueta: "Próxima fecha ex-dividendo", valor: fecha(sd?.exDividendDate) },
+        { etiqueta: "Estado del dividendo", valor: estadoDividendo(sd?.exDividendDate)?.etiqueta ?? "Sin información de dividendos" },
       ],
     },
     {
@@ -114,7 +110,7 @@ export function construirSecciones(datos: Fundamentals): Seccion[] {
     {
       titulo: "Analistas",
       campos: [
-        { etiqueta: "Recomendación", valor: fd?.recommendationKey ?? "-" },
+        { etiqueta: "Recomendación", valor: formatearRecomendacion(fd?.recommendationKey) },
         { etiqueta: "Cantidad de analistas", valor: fd?.numberOfAnalystOpinions ? String(fd.numberOfAnalystOpinions) : "-" },
         { etiqueta: "Precio objetivo (promedio)", valor: fd?.targetMeanPrice !== undefined ? formatPrice(fd.targetMeanPrice) : "-" },
         { etiqueta: "Precio objetivo (máximo)", valor: fd?.targetHighPrice !== undefined ? formatPrice(fd.targetHighPrice) : "-" },

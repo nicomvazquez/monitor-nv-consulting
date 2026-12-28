@@ -2,10 +2,9 @@
 
 import { useMemo, useState } from "react";
 import { calcularGapApertura, calcularPosicionEnRango, generarCsvAcciones, ordenarAcciones, type ColumnaOrdenAccion, type ConfigOrdenAccion } from "@/lib/iol/equityAnalytics";
-import { sectorDe, type SectorByma } from "@/lib/iol/sectoresByma";
 import type { Moneda } from "@/lib/iol/moneda";
 import type { AccionCompleta } from "@/lib/iol/types";
-import { ScreenerToolbar, type FiltroRapido, type Universo, type VistaTabla } from "./ScreenerToolbar";
+import { ScreenerToolbar, type FiltroRapido, type TabUniverso, type VistaTabla } from "./ScreenerToolbar";
 import { TablaScreenerAcciones } from "./TablaScreenerAcciones";
 
 /** Percentil 75 de una lista de números — usado por el pill "Mayor actividad" (top cuartil de operaciones del universo activo). */
@@ -40,24 +39,29 @@ function aplicarFiltrosRapidos(acciones: AccionCompleta[], filtros: Set<FiltroRa
  * componente en vez de duplicar ese estado en dos.
  */
 export function ScreenerAcciones({
+  tabs,
   universo,
   onCambiarUniverso,
   datosUniverso,
-  contadorLider,
-  contadorGeneral,
-  contadorFavoritas,
+  sectores,
+  sectorDe,
+  universoInformativo,
+  nombreArchivoCsv,
   moneda,
   ccl,
   favoritos,
   onAlternarFavorito,
   onAbrirDetalle,
 }: {
-  universo: Universo;
-  onCambiarUniverso: (universo: Universo) => void;
+  tabs: TabUniverso[];
+  universo: string;
+  onCambiarUniverso: (universo: string) => void;
   datosUniverso: AccionCompleta[];
-  contadorLider: number;
-  contadorGeneral: number;
-  contadorFavoritas: number;
+  sectores: readonly string[];
+  sectorDe: (simbolo: string) => string;
+  /** Si `universo` coincide con un id acá, se muestra este contenido en vez de la tabla (ver la pestaña "adr" de `/acciones-argentinas`). */
+  universoInformativo?: { id: string; contenido: React.ReactNode };
+  nombreArchivoCsv: string;
   moneda: Moneda;
   ccl: number | null;
   favoritos: Set<string>;
@@ -65,7 +69,7 @@ export function ScreenerAcciones({
   onAbrirDetalle: (accion: AccionCompleta) => void;
 }) {
   const [busqueda, setBusqueda] = useState("");
-  const [sector, setSector] = useState<SectorByma | "todos">("todos");
+  const [sector, setSector] = useState<string>("todos");
   const [filtrosActivos, setFiltrosActivos] = useState<Set<FiltroRapido>>(new Set());
   const [vista, setVista] = useState<VistaTabla>("operativa");
   const [configOrden, setConfigOrden] = useState<ConfigOrdenAccion>({ columna: "variacion", direccion: "desc" });
@@ -92,7 +96,7 @@ export function ScreenerAcciones({
     }
     const umbralActividad = percentil75(datosUniverso.map((accion) => accion.cantidadOperaciones || 0));
     return aplicarFiltrosRapidos(resultado, filtrosActivos, umbralActividad);
-  }, [datosUniverso, sector, busqueda, filtrosActivos]);
+  }, [datosUniverso, sector, sectorDe, busqueda, filtrosActivos]);
 
   const filasOrdenadas = useMemo(() => ordenarAcciones(filasFiltradas, configOrden), [filasFiltradas, configOrden]);
 
@@ -102,7 +106,7 @@ export function ScreenerAcciones({
     const url = URL.createObjectURL(blob);
     const enlace = document.createElement("a");
     enlace.href = url;
-    enlace.download = `acciones-argentinas-${universo}-${new Date().toISOString().slice(0, 10)}.csv`;
+    enlace.download = `${nombreArchivoCsv}-${universo}-${new Date().toISOString().slice(0, 10)}.csv`;
     enlace.click();
     URL.revokeObjectURL(url);
   }
@@ -110,13 +114,12 @@ export function ScreenerAcciones({
   return (
     <div className="flex flex-col gap-3">
       <ScreenerToolbar
+        tabs={tabs}
         universo={universo}
         onCambiarUniverso={onCambiarUniverso}
-        contadorLider={contadorLider}
-        contadorGeneral={contadorGeneral}
-        contadorFavoritas={contadorFavoritas}
         busqueda={busqueda}
         onCambiarBusqueda={setBusqueda}
+        sectores={sectores}
         sector={sector}
         onCambiarSector={setSector}
         filtrosActivos={filtrosActivos}
@@ -126,14 +129,8 @@ export function ScreenerAcciones({
         onExportarCsv={exportarCsv}
       />
 
-      {universo === "adr" ? (
-        <div className="flex flex-col items-center justify-center gap-1 rounded-lg border border-dashed border-border/60 px-3 py-10 text-center">
-          <p className="text-sm font-medium text-foreground">ADRs / Arbitraje CCL implícito</p>
-          <p className="max-w-md text-xs text-muted-foreground">
-            Todavía no hay un feed de ADRs conectado en la app. Cuando se agregue, esta pestaña va a mostrar cada ADR junto a su acción local y
-            el CCL implícito entre ambos — la lógica de conversión ya está lista en <code className="font-mono">lib/iol/moneda.ts</code>.
-          </p>
-        </div>
+      {universoInformativo && universo === universoInformativo.id ? (
+        universoInformativo.contenido
       ) : (
         <TablaScreenerAcciones
           filas={filasOrdenadas}

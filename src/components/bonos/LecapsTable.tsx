@@ -1,5 +1,6 @@
 import type { LecapFila } from "@/lib/googlesheets/types";
 import { formatPrice } from "@/lib/format";
+import { SimularEnCalcLink } from "./SimularEnCalcLink";
 
 const COLUMNAS = [
   "Ticker",
@@ -14,6 +15,7 @@ const COLUMNAS = [
   "Rend. período",
   "TIR",
   "TEM",
+  "",
 ];
 
 function celda(valor: number | null, sufijo = ""): string {
@@ -82,6 +84,9 @@ export function LecapsTable({ filas }: { filas: LecapFila[] }) {
               </td>
               <td className="px-2 py-1 sm:px-3 sm:py-2 text-right font-mono tabular-nums text-foreground/90">
                 {celda(fila.tasaEfectivaMensual, "%")}
+              </td>
+              <td className="px-2 py-1 sm:px-3 sm:py-2 text-right">
+                <SimularEnCalcLink ticker={fila.ticker} compacto />
               </td>
             </tr>
           ))}

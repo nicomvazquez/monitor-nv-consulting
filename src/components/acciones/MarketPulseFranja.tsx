@@ -9,7 +9,7 @@ import {
   type ProxyPanelLider,
 } from "@/lib/iol/equityAnalytics";
 import type { AccionCompleta } from "@/lib/iol/types";
-import { formatMontoSegunMoneda, type Moneda } from "@/lib/iol/moneda";
+import { formatMontoSegunMoneda, formatMontoSegunMonedaDesdeUsd, type Moneda } from "@/lib/iol/moneda";
 import { formatPercent, formatVolumen } from "@/lib/format";
 import { MiniSparkline } from "@/components/ui/MiniSparkline";
 import { VariacionBadge } from "@/components/cotizaciones/VariacionBadge";
@@ -28,36 +28,44 @@ function Etiqueta({ children }: { children: React.ReactNode }) {
 }
 
 function TarjetaIndice({
-  merval,
-  historicoMerval,
-  proxyPanelLider,
+  nombreIndice,
+  monedaNativa,
+  indice,
+  historicoIndice,
+  etiquetaProxy,
+  proxy,
   moneda,
   ccl,
 }: {
-  merval: FilaCotizacion | null;
-  historicoMerval: PuntoHistoricoBcra[];
-  proxyPanelLider: ProxyPanelLider;
+  nombreIndice: string;
+  /** En qué moneda viene nativamente `indice.ultimoPrecio` — el Merval cotiza en pesos, el S&P 500 en dólares, así que la conversión ARS↔USD CCL va en sentido contrario para cada uno. */
+  monedaNativa: "ARS" | "USD";
+  indice: FilaCotizacion | null;
+  historicoIndice: PuntoHistoricoBcra[];
+  etiquetaProxy: string;
+  proxy: ProxyPanelLider;
   moneda: Moneda;
   ccl: number | null;
 }) {
-  const puntos = historicoMerval.map((punto) => punto.valor);
-  const variacion = merval?.variacionPorcentual ?? null;
+  const puntos = historicoIndice.map((punto) => punto.valor);
+  const variacion = indice?.variacionPorcentual ?? null;
+  const formatear = monedaNativa === "ARS" ? formatMontoSegunMoneda : formatMontoSegunMonedaDesdeUsd;
 
   return (
     <Tarjeta>
       <div className="flex items-start justify-between gap-2">
-        <Etiqueta>S&amp;P Merval</Etiqueta>
+        <Etiqueta>{nombreIndice}</Etiqueta>
         <VariacionBadge variacion={variacion} />
       </div>
-      {merval ? (
-        <p className="font-mono text-lg font-bold tabular-nums text-foreground">{formatMontoSegunMoneda(merval.ultimoPrecio, moneda, ccl)}</p>
+      {indice ? (
+        <p className="font-mono text-lg font-bold tabular-nums text-foreground">{formatear(indice.ultimoPrecio, moneda, ccl)}</p>
       ) : (
         <p className="text-sm text-muted-foreground">Sin dato</p>
       )}
       {puntos.length >= 2 && <MiniSparkline puntos={puntos} positivo={(variacion ?? 0) >= 0} />}
-      {proxyPanelLider.variacionPonderada != null && (
-        <p className="mt-auto text-[0.65rem] text-muted-foreground/70" title="Promedio de variaciones del Panel Líder, ponderado por cantidad de operaciones del día — no es el índice en sí, es una lectura de sentimiento del panel.">
-          Panel Líder (prom. ponderado): {formatPercent(proxyPanelLider.variacionPonderada)}
+      {proxy.variacionPonderada != null && (
+        <p className="mt-auto text-[0.65rem] text-muted-foreground/70" title="Promedio de variaciones del panel, ponderado por cantidad de operaciones del día — no es el índice en sí, es una lectura de sentimiento del panel.">
+          {etiquetaProxy}: {formatPercent(proxy.variacionPonderada)}
         </p>
       )}
     </Tarjeta>
@@ -169,33 +177,47 @@ function TarjetaLiquidez({ universo }: { universo: AccionCompleta[] }) {
 /**
  * Nivel 2 — reemplaza al mapa de calor: 4 tarjetas de "pulso de mercado" en
  * vez de un widget de terceros. El breadth/top-movers/liquidez se calculan
- * sobre `universo` (el panel que esté activo en el screener de abajo: Panel
- * Líder, Panel General o Favoritas), así la franja siempre lee el mismo
- * universo que está mirando el usuario; el Merval y el proxy del Panel Líder
- * en cambio son fijos (no dependen de la pestaña activa).
+ * sobre `universo` (el panel que esté activo en el screener de abajo), así
+ * la franja siempre lee el mismo universo que está mirando el usuario; el
+ * índice y su proxy en cambio son fijos (no dependen de la pestaña activa).
  */
 export function MarketPulseFranja({
   universo,
   nombreUniverso,
-  merval,
-  historicoMerval,
-  proxyPanelLider,
+  nombreIndice,
+  monedaNativaIndice,
+  indice,
+  historicoIndice,
+  etiquetaProxy,
+  proxy,
   moneda,
   ccl,
   onSeleccionarSimbolo,
 }: {
   universo: AccionCompleta[];
   nombreUniverso: string;
-  merval: FilaCotizacion | null;
-  historicoMerval: PuntoHistoricoBcra[];
-  proxyPanelLider: ProxyPanelLider;
+  nombreIndice: string;
+  monedaNativaIndice: "ARS" | "USD";
+  indice: FilaCotizacion | null;
+  historicoIndice: PuntoHistoricoBcra[];
+  etiquetaProxy: string;
+  proxy: ProxyPanelLider;
   moneda: Moneda;
   ccl: number | null;
   onSeleccionarSimbolo: (simbolo: string) => void;
 }) {
   return (
     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
-      <TarjetaIndice merval={merval} historicoMerval={historicoMerval} proxyPanelLider={proxyPanelLider} moneda={moneda} ccl={ccl} />
+      <TarjetaIndice
+        nombreIndice={nombreIndice}
+        monedaNativa={monedaNativaIndice}
+        indice={indice}
+        historicoIndice={historicoIndice}
+        etiquetaProxy={etiquetaProxy}
+        proxy={proxy}
+        moneda={moneda}
+        ccl={ccl}
+      />
       <TarjetaBreadth universo={universo} nombreUniverso={nombreUniverso} />
       <TarjetaTopMovers universo={universo} onSeleccionarSimbolo={onSeleccionarSimbolo} />
       <TarjetaLiquidez universo={universo} />

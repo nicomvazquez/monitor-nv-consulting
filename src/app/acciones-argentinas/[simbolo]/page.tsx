@@ -1,32 +1,70 @@
 import { cache } from "react";
 import Link from "next/link";
 import type { Metadata } from "next";
-import { ArrowLeft, Bank, Buildings, ChartBar, ChartLineUp, Coins, Percent, Receipt, Scales, Target, UsersThree } from "@phosphor-icons/react/dist/ssr";
-import type { Icon } from "@phosphor-icons/react";
-import { GraficoCotizacion } from "@/components/cotizaciones/GraficoCotizacion";
-import { construirSecciones, SeccionFundamentals } from "@/components/acciones/SeccionesFundamentals";
-import { Modulo } from "@/components/ui/Modulo";
-import { getFundamentals, getHistorialPrecio } from "@/lib/yahoofinance/fundamentals";
+import { ArrowLeft } from "@phosphor-icons/react/dist/ssr";
+import { ControladorFichaAccion } from "@/components/acciones/ControladorFichaAccion";
+import { getComparadorSectorialAccionArgentina } from "@/lib/acciones/peersSectoriales";
+import { getDolares } from "@/lib/dolarapi/dolares";
+import { getAccionPorSimbolo } from "@/lib/iol/cotizaciones";
+import { isMercadoAbierto } from "@/lib/iol/market-hours";
+import type { AccionCompleta } from "@/lib/iol/types";
+import { getCotizacionAdr, type CotizacionAdr } from "@/lib/yahoofinance/adrs";
+import { getFundamentals, getHistoricoOhlcv, type Fundamentals } from "@/lib/yahoofinance/fundamentals";
+import type { PuntoOhlcv } from "@/lib/iol/equityAnalytics";
+import type { ComparadorSectorial } from "@/lib/acciones/peersSectoriales";
 
-// `cache()`: tanto `generateMetadata` como la página piden los datos del
-// mismo símbolo — sin esto, Next los pediría dos veces (no dedupea llamadas
-// a yahoo-finance2 como sí hace con su `fetch` extendido).
-const fetchDatos = cache(async (simbolo: string) => {
-  const [fundamentals, historial] = await Promise.all([getFundamentals(simbolo), getHistorialPrecio(simbolo)]);
-  return { fundamentals, historial };
+/**
+ * Profundidad del histórico: ~5 años para cubrir el rango "5A" del gráfico y
+ * dejar que EMA 200/SMA 200 tengan suficiente cola previa en cualquier
+ * ventana visible, no solo en "5A".
+ */
+const MESES_HISTORICO = 60;
+
+interface DatosFicha {
+  fundamentals: Fundamentals | null;
+  ohlcv: PuntoOhlcv[];
+  accionIol: { accion: AccionCompleta; panel: "lider" | "general" } | null;
+  mercadoAbierto: boolean;
+  cclVenta: number | null;
+  adr: CotizacionAdr | null;
+  comparador: ComparadorSectorial | null;
+}
+
+/**
+ * Cada fuente se resuelve por separado (`allSettled`): si el ADR, el CCL o
+ * los pares sectoriales fallan, la ficha igual se arma con lo que sí llegó
+ * (y lo que falta se marca N/D en la UI) en vez de romper toda la página por
+ * una fuente secundaria caída. Los fundamentales de Yahoo son la única
+ * pieza sin la que no tiene sentido mostrar nada.
+ */
+const fetchDatos = cache(async (simbolo: string): Promise<DatosFicha> => {
+  const [fundamentals, ohlcv, accionIol, mercadoAbierto, dolares, adr, comparador] = await Promise.allSettled([
+    getFundamentals(simbolo),
+    getHistoricoOhlcv(simbolo, MESES_HISTORICO),
+    getAccionPorSimbolo(simbolo),
+    isMercadoAbierto(),
+    getDolares(),
+    getCotizacionAdr(simbolo),
+    getComparadorSectorialAccionArgentina(simbolo),
+  ]);
+
+  if (fundamentals.status === "rejected") console.error(`[acciones-argentinas/${simbolo}:fundamentals]`, fundamentals.reason);
+  if (ohlcv.status === "rejected") console.error(`[acciones-argentinas/${simbolo}:ohlcv]`, ohlcv.reason);
+  if (accionIol.status === "rejected") console.error(`[acciones-argentinas/${simbolo}:iol]`, accionIol.reason);
+  if (dolares.status === "rejected") console.error(`[acciones-argentinas/${simbolo}:ccl]`, dolares.reason);
+  if (adr.status === "rejected") console.error(`[acciones-argentinas/${simbolo}:adr]`, adr.reason);
+  if (comparador.status === "rejected") console.error(`[acciones-argentinas/${simbolo}:comparador]`, comparador.reason);
+
+  return {
+    fundamentals: fundamentals.status === "fulfilled" ? fundamentals.value : null,
+    ohlcv: ohlcv.status === "fulfilled" ? ohlcv.value : [],
+    accionIol: accionIol.status === "fulfilled" ? accionIol.value : null,
+    mercadoAbierto: mercadoAbierto.status === "fulfilled" ? mercadoAbierto.value : false,
+    cclVenta: dolares.status === "fulfilled" ? (dolares.value.find((dolar) => dolar.casa === "contadoconliqui")?.venta ?? null) : null,
+    adr: adr.status === "fulfilled" ? adr.value : null,
+    comparador: comparador.status === "fulfilled" ? comparador.value : null,
+  };
 });
-
-/** Un ícono por sección, para que la grilla de tarjetas se escanee tan rápido como el resto de la app — las claves son los títulos literales que arma `construirSecciones`. */
-const ICONO_SECCION: Record<string, Icon> = {
-  Valuación: Scales,
-  "Precio y volumen": ChartBar,
-  "Rentabilidad y márgenes": Percent,
-  Resultados: Receipt,
-  "Balance y caja": Bank,
-  Dividendos: Coins,
-  Tenencia: UsersThree,
-  Analistas: Target,
-};
 
 export async function generateMetadata({ params }: { params: Promise<{ simbolo: string }> }): Promise<Metadata> {
   const { simbolo } = await params;
@@ -45,17 +83,17 @@ function EnlaceVolver() {
   );
 }
 
-export default async function AccionFundamentalsPage({ params }: { params: Promise<{ simbolo: string }> }) {
+export default async function AccionFichaPage({ params }: { params: Promise<{ simbolo: string }> }) {
   const { simbolo } = await params;
   const simboloNormalizado = simbolo.toUpperCase();
-  const { fundamentals, historial } = await fetchDatos(simboloNormalizado);
+  const { fundamentals, ohlcv, accionIol, mercadoAbierto, cclVenta, adr, comparador } = await fetchDatos(simboloNormalizado);
 
-  if (!fundamentals) {
+  if (!fundamentals || !accionIol) {
     return (
       <main className="mx-auto flex w-full max-w-[100rem] flex-1 flex-col gap-4 px-1 py-2 sm:px-6 sm:py-6">
         <EnlaceVolver />
         <p role="alert" className="rounded-lg border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-300 max-sm:px-2.5 max-sm:py-2">
-          No hay datos fundamentales disponibles para {simboloNormalizado}.
+          No hay datos suficientes para mostrar la ficha de {simboloNormalizado} en este momento.
         </p>
       </main>
     );
@@ -63,50 +101,27 @@ export default async function AccionFundamentalsPage({ params }: { params: Promi
 
   const perfil = fundamentals.assetProfile;
   const nombre = fundamentals.price?.longName ?? fundamentals.price?.shortName ?? simboloNormalizado;
-  const secciones = construirSecciones(fundamentals);
 
   return (
-    <main className="mx-auto flex w-full max-w-[100rem] flex-1 flex-col gap-4 px-1 py-2 sm:px-6 sm:py-6">
-      <EnlaceVolver />
-
-      <div>
-        <h1 className="text-xl font-semibold text-foreground sm:text-2xl">
-          {simboloNormalizado} <span className="font-normal text-muted-foreground">— {nombre}</span>
-        </h1>
-        {perfil && (perfil.sector || perfil.industry) && (
-          <p className="mt-0.5 text-xs text-muted-foreground sm:text-sm">
-            {perfil.sector}
-            {perfil.sector && perfil.industry ? " · " : ""}
-            {perfil.industry}
-            {perfil.fullTimeEmployees ? ` · ${perfil.fullTimeEmployees.toLocaleString("es-AR")} empleados` : ""}
-          </p>
-        )}
-      </div>
-
-      {/* Cotización + perfil de la empresa, lado a lado en pantallas anchas — mismo criterio que
-          la home (contenido grande a la izquierda, contexto más chico a la derecha). */}
-      <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-[2fr_1fr]">
-        <Modulo titulo="Cotización" descripcion="Últimos 6 meses" Icono={ChartLineUp}>
-          <GraficoCotizacion historial={historial} />
-        </Modulo>
-
-        {perfil?.longBusinessSummary && (
-          <Modulo titulo="Sobre la empresa" Icono={Buildings}>
-            <p className="text-xs leading-relaxed text-muted-foreground">{perfil.longBusinessSummary}</p>
-          </Modulo>
-        )}
-      </div>
-
-      <div className="grid grid-cols-1 items-start gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        {secciones.map((seccion) => (
-          <Modulo key={seccion.titulo} titulo={seccion.titulo} Icono={ICONO_SECCION[seccion.titulo]}>
-            <SeccionFundamentals seccion={seccion} />
-          </Modulo>
-        ))}
-      </div>
+    <main className="mx-auto flex w-full max-w-[100rem] flex-1 flex-col gap-5 px-1 py-2 sm:px-6 sm:py-6">
+      <ControladorFichaAccion
+        simbolo={simboloNormalizado}
+        nombre={nombre}
+        sector={perfil?.sector}
+        industria={perfil?.industry}
+        panel={accionIol.panel}
+        accion={accionIol.accion}
+        mercadoAbierto={mercadoAbierto}
+        ohlcv={ohlcv}
+        fundamentals={fundamentals}
+        adr={adr}
+        cclVenta={cclVenta}
+        comparador={comparador}
+      />
 
       <p className="px-1 text-[0.65rem] text-muted-foreground/60">
-        Fuente: Yahoo Finance ({simboloNormalizado}.BA). Puede haber datos faltantes o desactualizados para acciones poco operadas.
+        Fuentes: IOL (cotización en vivo, puntas, estado de rueda) y Yahoo Finance ({simboloNormalizado}.BA, fundamentales e histórico). El CCL implícito es una derivación propia a partir del precio local, el precio del ADR y el dólar CCL de referencia — no un dato publicado por ningún bróker. Puede haber datos
+        faltantes o desactualizados para acciones poco operadas.
       </p>
     </main>
   );

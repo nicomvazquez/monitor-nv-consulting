@@ -45,8 +45,8 @@ export const GRUPOS: { categoria: string; enlaces: Enlace[] }[] = [
   {
     categoria: "Cripto",
     enlaces: [
-      { href: "/cripto", label: "Cripto", descripcion: "Mapa de calor e indicadores del mercado", Icono: CurrencyBtc },
-      { href: "/criptomonedas", label: "Criptomonedas", descripcion: "Las 30 más importantes, con precio en vivo", Icono: Table },
+      { href: "/tokenomics", label: "Radar Macro", descripcion: "Liquidez global, derivados y contexto AR", Icono: CurrencyBtc },
+      { href: "/criptomonedas", label: "Criptomonedas", descripcion: "Screener de las 30 más importantes, con precio en vivo", Icono: Table },
     ],
   },
 ];

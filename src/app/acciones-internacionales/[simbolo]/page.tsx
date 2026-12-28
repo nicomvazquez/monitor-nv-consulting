@@ -1,34 +1,58 @@
 import { cache } from "react";
 import Link from "next/link";
 import type { Metadata } from "next";
-import { ArrowLeft, Bank, Buildings, ChartBar, ChartLineUp, Coins, Percent, Receipt, Scales, Target, UsersThree } from "@phosphor-icons/react/dist/ssr";
-import type { Icon } from "@phosphor-icons/react";
-import { GraficoCotizacion } from "@/components/cotizaciones/GraficoCotizacion";
-import { construirSecciones, SeccionFundamentals } from "@/components/acciones/SeccionesFundamentals";
-import { Modulo } from "@/components/ui/Modulo";
-import { getFundamentals, getHistorialPrecio } from "@/lib/yahoofinance/fundamentals";
+import { ArrowLeft } from "@phosphor-icons/react/dist/ssr";
+import { ControladorFichaCedear } from "@/components/acciones/ControladorFichaCedear";
+import { getComparadorSectorialCedear } from "@/lib/acciones/peersSectoriales";
+import { getCedearPorSimbolo } from "@/lib/iol/cotizaciones";
+import { isMercadoAbierto } from "@/lib/iol/market-hours";
+import type { AccionCompleta } from "@/lib/iol/types";
+import { getFundamentals, getHistoricoOhlcv, type Fundamentals } from "@/lib/yahoofinance/fundamentals";
+import type { PuntoOhlcv } from "@/lib/iol/equityAnalytics";
+import type { ComparadorSectorial } from "@/lib/acciones/peersSectoriales";
 
-// El símbolo del CEDEAR coincide con el ticker de la empresa original en su
-// mercado de origen (ej. "AAPL"): a diferencia de `/acciones-argentinas`, acá
-// se pide a Yahoo sin sufijo ".BA" — así trae los fundamentals reales de la
-// empresa, no los del CEDEAR local (mucho más flacos: Yahoo no tiene
-// financials/dividendos/analistas cargados para esa versión).
-const fetchDatos = cache(async (simbolo: string) => {
-  const [fundamentals, historial] = await Promise.all([getFundamentals(simbolo, ""), getHistorialPrecio(simbolo, 6, "")]);
-  return { fundamentals, historial };
+/** Mismo criterio que `/acciones-argentinas/[simbolo]`: ~5 años de profundidad para el rango "5A" del gráfico y las medias de 200 ruedas. */
+const MESES_HISTORICO = 60;
+
+interface DatosFichaCedear {
+  fundamentals: Fundamentals | null;
+  ohlcv: PuntoOhlcv[];
+  cedear: { accion: AccionCompleta; enTop20: boolean } | null;
+  mercadoAbierto: boolean;
+  comparador: ComparadorSectorial | null;
+}
+
+/**
+ * El símbolo del CEDEAR coincide con el ticker de la empresa real en su
+ * mercado de origen (ver el mismo criterio ya establecido en
+ * `DrawerAccion`/el historico route de esta sección), así que tanto
+ * `fundamentals` como `ohlcv` se piden sin sufijo ".BA" — a diferencia de
+ * `/acciones-argentinas`, donde sí hace falta. Cada fuente se resuelve por
+ * separado (`allSettled`): si el comparador sectorial falla, la ficha igual
+ * se arma con el resto.
+ */
+const fetchDatos = cache(async (simbolo: string): Promise<DatosFichaCedear> => {
+  const [fundamentals, ohlcv, cedear, mercadoAbierto, comparador] = await Promise.allSettled([
+    getFundamentals(simbolo, ""),
+    getHistoricoOhlcv(simbolo, MESES_HISTORICO, ""),
+    getCedearPorSimbolo(simbolo),
+    isMercadoAbierto(),
+    getComparadorSectorialCedear(simbolo),
+  ]);
+
+  if (fundamentals.status === "rejected") console.error(`[acciones-internacionales/${simbolo}:fundamentals]`, fundamentals.reason);
+  if (ohlcv.status === "rejected") console.error(`[acciones-internacionales/${simbolo}:ohlcv]`, ohlcv.reason);
+  if (cedear.status === "rejected") console.error(`[acciones-internacionales/${simbolo}:iol]`, cedear.reason);
+  if (comparador.status === "rejected") console.error(`[acciones-internacionales/${simbolo}:comparador]`, comparador.reason);
+
+  return {
+    fundamentals: fundamentals.status === "fulfilled" ? fundamentals.value : null,
+    ohlcv: ohlcv.status === "fulfilled" ? ohlcv.value : [],
+    cedear: cedear.status === "fulfilled" ? cedear.value : null,
+    mercadoAbierto: mercadoAbierto.status === "fulfilled" ? mercadoAbierto.value : false,
+    comparador: comparador.status === "fulfilled" ? comparador.value : null,
+  };
 });
-
-/** Un ícono por sección, para que la grilla de tarjetas se escanee tan rápido como el resto de la app — las claves son los títulos literales que arma `construirSecciones`. */
-const ICONO_SECCION: Record<string, Icon> = {
-  Valuación: Scales,
-  "Precio y volumen": ChartBar,
-  "Rentabilidad y márgenes": Percent,
-  Resultados: Receipt,
-  "Balance y caja": Bank,
-  Dividendos: Coins,
-  Tenencia: UsersThree,
-  Analistas: Target,
-};
 
 export async function generateMetadata({ params }: { params: Promise<{ simbolo: string }> }): Promise<Metadata> {
   const { simbolo } = await params;
@@ -47,17 +71,17 @@ function EnlaceVolver() {
   );
 }
 
-export default async function CedearFundamentalsPage({ params }: { params: Promise<{ simbolo: string }> }) {
+export default async function CedearFichaPage({ params }: { params: Promise<{ simbolo: string }> }) {
   const { simbolo } = await params;
   const simboloNormalizado = simbolo.toUpperCase();
-  const { fundamentals, historial } = await fetchDatos(simboloNormalizado);
+  const { fundamentals, ohlcv, cedear, mercadoAbierto, comparador } = await fetchDatos(simboloNormalizado);
 
-  if (!fundamentals) {
+  if (!fundamentals || !cedear) {
     return (
       <main className="mx-auto flex w-full max-w-[100rem] flex-1 flex-col gap-4 px-1 py-2 sm:px-6 sm:py-6">
         <EnlaceVolver />
         <p role="alert" className="rounded-lg border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-300 max-sm:px-2.5 max-sm:py-2">
-          No hay datos fundamentales disponibles para {simboloNormalizado}.
+          No hay datos suficientes para mostrar la ficha de {simboloNormalizado} en este momento.
         </p>
       </main>
     );
@@ -65,50 +89,27 @@ export default async function CedearFundamentalsPage({ params }: { params: Promi
 
   const perfil = fundamentals.assetProfile;
   const nombre = fundamentals.price?.longName ?? fundamentals.price?.shortName ?? simboloNormalizado;
-  const secciones = construirSecciones(fundamentals);
 
   return (
-    <main className="mx-auto flex w-full max-w-[100rem] flex-1 flex-col gap-4 px-1 py-2 sm:px-6 sm:py-6">
-      <EnlaceVolver />
-
-      <div>
-        <h1 className="text-xl font-semibold text-foreground sm:text-2xl">
-          {simboloNormalizado} <span className="font-normal text-muted-foreground">— {nombre}</span>
-        </h1>
-        {perfil && (perfil.sector || perfil.industry) && (
-          <p className="mt-0.5 text-xs text-muted-foreground sm:text-sm">
-            {perfil.sector}
-            {perfil.sector && perfil.industry ? " · " : ""}
-            {perfil.industry}
-            {perfil.fullTimeEmployees ? ` · ${perfil.fullTimeEmployees.toLocaleString("es-AR")} empleados` : ""}
-          </p>
-        )}
-      </div>
-
-      {/* Cotización + perfil de la empresa, lado a lado en pantallas anchas — mismo criterio que
-          la home (contenido grande a la izquierda, contexto más chico a la derecha). */}
-      <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-[2fr_1fr]">
-        <Modulo titulo="Cotización" descripcion="Últimos 6 meses" Icono={ChartLineUp}>
-          <GraficoCotizacion historial={historial} />
-        </Modulo>
-
-        {perfil?.longBusinessSummary && (
-          <Modulo titulo="Sobre la empresa" Icono={Buildings}>
-            <p className="text-xs leading-relaxed text-muted-foreground">{perfil.longBusinessSummary}</p>
-          </Modulo>
-        )}
-      </div>
-
-      <div className="grid grid-cols-1 items-start gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        {secciones.map((seccion) => (
-          <Modulo key={seccion.titulo} titulo={seccion.titulo} Icono={ICONO_SECCION[seccion.titulo]}>
-            <SeccionFundamentals seccion={seccion} />
-          </Modulo>
-        ))}
-      </div>
+    <main className="mx-auto flex w-full max-w-[100rem] flex-1 flex-col gap-5 px-1 py-2 sm:px-6 sm:py-6">
+      <ControladorFichaCedear
+        simbolo={simboloNormalizado}
+        nombre={nombre}
+        sector={perfil?.sector}
+        industria={perfil?.industry}
+        enTop20={cedear.enTop20}
+        accion={cedear.accion}
+        mercadoAbierto={mercadoAbierto}
+        ohlcv={ohlcv}
+        fundamentals={fundamentals}
+        exchangeSubyacente={fundamentals.price?.exchangeName}
+        comparador={comparador}
+      />
 
       <p className="px-1 text-[0.65rem] text-muted-foreground/60">
-        Fuente: Yahoo Finance ({simboloNormalizado}), la empresa original detrás del CEDEAR. Puede haber datos faltantes para CEDEARs poco conocidos.
+        Fuentes: IOL (cotización del CEDEAR en vivo, puntas, estado de rueda) y Yahoo Finance ({simboloNormalizado}, fundamentales e histórico de la
+        empresa real detrás del CEDEAR). El ratio de conversión CEDEAR-acción real no está cargado en la app, así que no se muestra un CCL implícito
+        para este instrumento. Puede haber datos faltantes para CEDEARs poco conocidos.
       </p>
     </main>
   );

@@ -17,3 +17,16 @@ export function formatMontoSegunMoneda(valorArs: number | null | undefined, mone
   const enUsd = aUsdCcl(valorArs, cclVenta);
   return enUsd != null ? `US$ ${formatPrice(enUsd)}` : "-";
 }
+
+/**
+ * Igual que `formatMontoSegunMoneda`, pero para un valor que ya es
+ * nativamente en dólares (ej. el índice S&P 500 de `/acciones-internacionales`
+ * — a diferencia del Merval, que es un índice en pesos) — la conversión va
+ * al revés: multiplica por el CCL para expresarlo en ARS, en vez de dividir.
+ */
+export function formatMontoSegunMonedaDesdeUsd(valorUsd: number | null | undefined, moneda: Moneda, cclVenta: number | null): string {
+  if (valorUsd == null) return "-";
+  if (moneda === "USD_CCL") return `US$ ${formatPrice(valorUsd)}`;
+  if (cclVenta == null) return "-";
+  return formatPrice(valorUsd * cclVenta);
+}

@@ -6,12 +6,13 @@ import { BonosSheetTable } from "./BonosSheetTable";
 interface BonosSheetSectionProps {
   filas: BonoFila[] | null;
   error: string | null;
+  onVerSensibilidad?: (ticker: string, precioSucio: number) => void;
 }
 
-export function BonosSheetSection({ filas, error }: BonosSheetSectionProps) {
+export function BonosSheetSection({ filas, error, onVerSensibilidad }: BonosSheetSectionProps) {
   return (
     <ModuloSeccion titulo="Análisis de bonos soberanos">
-      {error ? <ErrorMessage>{error}</ErrorMessage> : <BonosSheetTable filas={filas ?? []} />}
+      {error ? <ErrorMessage>{error}</ErrorMessage> : <BonosSheetTable filas={filas ?? []} onVerSensibilidad={onVerSensibilidad} />}
     </ModuloSeccion>
   );
 }

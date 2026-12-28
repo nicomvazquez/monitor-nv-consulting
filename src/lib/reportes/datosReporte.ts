@@ -45,7 +45,7 @@ export interface DatosReporte {
   indices: Resultado<FilaCotizacion[]>;
   commodities: Resultado<FilaCotizacion[]>;
   criptos: Resultado<FilaCotizacion[]>;
-  /** Hoja de bonos (ticker, TIR, duration) para las curvas de rendimiento — ver `BonosCurvaChart`. */
+  /** Hoja de bonos (ticker, TIR, duration) para las curvas de rendimiento — ver `CurvaRendimientoChart`. */
   bonosSheet: Resultado<BonoFila[]>;
 }
 

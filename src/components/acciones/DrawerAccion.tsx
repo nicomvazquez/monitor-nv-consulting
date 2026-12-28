@@ -10,11 +10,11 @@ import {
   calcularSpread,
   type PuntoOhlcv,
 } from "@/lib/iol/equityAnalytics";
-import { sectorDe } from "@/lib/iol/sectoresByma";
 import { formatMontoSegunMoneda, type Moneda } from "@/lib/iol/moneda";
 import { formatPrice } from "@/lib/format";
 import { VariacionBadge } from "@/components/cotizaciones/VariacionBadge";
 import { GraficoCotizacion } from "@/components/cotizaciones/GraficoCotizacion";
+import { BloqueTecnicoAccion } from "./BloqueTecnicoAccion";
 import { CalculadoraRiesgoPosicion } from "./CalculadoraRiesgoPosicion";
 import type { AccionCompleta } from "@/lib/iol/types";
 
@@ -26,12 +26,6 @@ function EstadoHistorico({ cargando, error }: { cargando: boolean; error: boolea
   if (cargando) return <p className="text-sm text-muted-foreground">Cargando histórico…</p>;
   if (error) return <p className="text-sm text-muted-foreground">No se pudo obtener el histórico de este papel.</p>;
   return null;
-}
-
-function BadgeConfluencia({ score }: { score: number }) {
-  const clase = score > 0 ? "border-emerald-400/25 bg-emerald-400/15 text-emerald-400" : score < 0 ? "border-red-400/25 bg-red-400/15 text-red-400" : "border-border bg-white/5 text-muted-foreground";
-  const texto = score > 0 ? "Confluencia alcista" : score < 0 ? "Confluencia bajista" : "Confluencia neutral";
-  return <span className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-medium ${clase}`}>{texto}</span>;
 }
 
 function FilaIndicador({ etiqueta, valor, titulo }: { etiqueta: string; valor: string; titulo?: string }) {
@@ -47,8 +41,9 @@ function FilaIndicador({ etiqueta, valor, titulo }: { etiqueta: string; valor: s
  * Drawer lateral de detalle (Nivel de interacción del screener): se abre
  * encima de la tabla sin navegar a otra página, así no se pierde el scroll
  * ni los filtros activos. El histórico OHLCV se pide client-side al abrirse
- * (`/api/acciones-argentinas/historico/[simbolo]`) — a diferencia de la
- * tabla, acá sí tiene sentido: es un solo papel, no ~150 filas a la vez.
+ * (`${rutaHistorico}/[simbolo]`, página-específico: el sufijo de Yahoo
+ * difiere entre acciones argentinas y CEDEARs) — a diferencia de la tabla,
+ * acá sí tiene sentido: es un solo papel, no ~150 filas a la vez.
  */
 export function DrawerAccion({
   accion,
@@ -58,6 +53,9 @@ export function DrawerAccion({
   moneda,
   ccl,
   mercadoAbierto,
+  sectorDe,
+  rutaHistorico,
+  rutaFundamentals,
 }: {
   accion: AccionCompleta | null;
   onClose: () => void;
@@ -66,6 +64,11 @@ export function DrawerAccion({
   moneda: Moneda;
   ccl: number | null;
   mercadoAbierto: boolean;
+  sectorDe: (simbolo: string) => string;
+  /** Base de la API de histórico on-demand, sin el símbolo (ej. `/api/acciones-argentinas/historico`). */
+  rutaHistorico: string;
+  /** Base de la página de fundamentals completos, sin el símbolo (ej. `/acciones-argentinas`). */
+  rutaFundamentals: string;
 }) {
   const simbolo = accion?.simbolo ?? null;
   // Un solo estado, con el símbolo al que corresponde cada resultado (en vez
@@ -81,7 +84,7 @@ export function DrawerAccion({
     if (!simbolo) return;
     let cancelado = false;
 
-    fetch(`/api/acciones-argentinas/historico/${simbolo}`)
+    fetch(`${rutaHistorico}/${simbolo}`)
       .then((respuesta) => {
         if (!respuesta.ok) throw new Error(`HTTP ${respuesta.status}`);
         return respuesta.json() as Promise<RespuestaHistorico>;
@@ -96,7 +99,7 @@ export function DrawerAccion({
     return () => {
       cancelado = true;
     };
-  }, [simbolo]);
+  }, [simbolo, rutaHistorico]);
 
   const resultadoVigente = resultado && resultado.simbolo === simbolo ? resultado : null;
   const cargando = simbolo != null && resultadoVigente == null;
@@ -183,35 +186,13 @@ export function DrawerAccion({
             </section>
 
             <section>
-              <div className="mb-2 flex items-center justify-between">
-                <h3 className="text-sm font-semibold text-foreground">Indicadores técnicos</h3>
-                {tecnicos && <BadgeConfluencia score={tecnicos.confluencia.score} />}
-              </div>
+              <h3 className="mb-2 text-sm font-semibold text-foreground">Indicadores técnicos</h3>
               {!historico || historico.length === 0 ? (
                 <p className="text-sm text-muted-foreground">
                   {cargando ? "Calculando…" : "Sin histórico suficiente para calcular indicadores técnicos de este papel."}
                 </p>
               ) : (
-                tecnicos && (
-                  <div className="flex flex-col gap-2">
-                    <div className="grid grid-cols-2 gap-x-3 gap-y-1 rounded-xl border border-border/60 bg-card/40 p-3">
-                      <FilaIndicador etiqueta="RSI (14)" valor={tecnicos.rsi14 != null ? tecnicos.rsi14.toFixed(0) : "-"} />
-                      <FilaIndicador etiqueta="RVOL (20)" valor={tecnicos.rvol20 != null ? `${tecnicos.rvol20.toFixed(2)}×` : "-"} />
-                      <FilaIndicador etiqueta="Dist. EMA 20" valor={tecnicos.distanciaEma20 != null ? `${tecnicos.distanciaEma20 >= 0 ? "+" : ""}${tecnicos.distanciaEma20.toFixed(1)}%` : "-"} />
-                      <FilaIndicador etiqueta="Dist. EMA 50" valor={tecnicos.distanciaEma50 != null ? `${tecnicos.distanciaEma50 >= 0 ? "+" : ""}${tecnicos.distanciaEma50.toFixed(1)}%` : "-"} />
-                      <FilaIndicador etiqueta="Dist. EMA 200" valor={tecnicos.distanciaEma200 != null ? `${tecnicos.distanciaEma200 >= 0 ? "+" : ""}${tecnicos.distanciaEma200.toFixed(1)}%` : "-"} />
-                      <FilaIndicador etiqueta="ATR (14)" valor={tecnicos.atr14Porcentual != null ? `${tecnicos.atr14Porcentual.toFixed(1)}%` : "-"} />
-                      <FilaIndicador etiqueta="Drawdown 52 sem." valor={tecnicos.drawdown52Semanas != null ? `${tecnicos.drawdown52Semanas.toFixed(1)}%` : "-"} />
-                    </div>
-                    {tecnicos.confluencia.detalle.length > 0 && (
-                      <ul className="flex flex-col gap-1 text-[0.72rem] text-muted-foreground">
-                        {tecnicos.confluencia.detalle.map((linea) => (
-                          <li key={linea}>• {linea}</li>
-                        ))}
-                      </ul>
-                    )}
-                  </div>
-                )
+                <BloqueTecnicoAccion tecnicos={tecnicos} />
               )}
             </section>
 
@@ -236,7 +217,7 @@ export function DrawerAccion({
             </section>
 
             <Link
-              href={`/acciones-argentinas/${accion.simbolo}`}
+              href={`${rutaFundamentals}/${accion.simbolo}`}
               className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-border/60 px-3 py-2 text-sm font-medium text-muted-foreground transition-colors hover:border-accent/50 hover:text-accent"
             >
               Ver fundamentals completos

@@ -65,3 +65,22 @@ export async function getCashflowBono(ticker: string): Promise<DoctaCashflowEntr
   if (datos.length > 0) await guardarCashflow(claveBase, datos);
   return datos;
 }
+
+/**
+ * Igual que `getCashflowBono`, pero nunca le pega a Docta: solo mira la base
+ * propia. Para vistas que muestran muchos tickers a la vez (curvas, drawers
+ * de sensibilidad) — ahí no se puede pagar el costo de cuota de pedirle a
+ * Docta uno por uno; si todavía no está cacheado, se degrada a "missing" en
+ * vez de gastar cuota compartida sin que el usuario lo haya pedido a propósito.
+ */
+export async function getCashflowCacheadoPorTicker(ticker: string): Promise<DoctaCashflowEntry[] | null> {
+  const claveBase = tickerSinSufijo(ticker) ?? ticker;
+  const clavesAProbar = claveBase === ticker ? [ticker] : [ticker, claveBase];
+
+  for (const clave of clavesAProbar) {
+    const cacheado = await getCashflowCacheado(clave);
+    if (cacheado) return cacheado;
+  }
+
+  return null;
+}

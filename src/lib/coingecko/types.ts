@@ -62,11 +62,22 @@ export interface CoinGeckoMarketChart {
   prices: [number, number][];
 }
 
-/** GET /coins/markets?vs_currency=usd&ids=... — un objeto por moneda, sin anidar como `/coins/{id}`. */
+/**
+ * GET /coins/markets?vs_currency=usd&ids=... — un objeto por moneda, sin
+ * anidar como `/coins/{id}`. `fully_diluted_valuation`/`circulating_supply`/
+ * `total_supply` vienen siempre en la respuesta por defecto (no hace falta
+ * ningún parámetro extra) — verificado a mano.
+ */
 export interface CoinGeckoMarketItem {
   id: string;
   symbol: string;
   market_cap: number;
+  fully_diluted_valuation: number | null;
+  circulating_supply: number;
+  total_supply: number | null;
   total_volume: number;
   market_cap_change_percentage_24h: number;
+  price_change_percentage_24h: number;
+  /** Solo viene si se pidió `sparkline=true` — 7 días, ~1 punto por hora. */
+  sparkline_in_7d?: { price: number[] };
 }

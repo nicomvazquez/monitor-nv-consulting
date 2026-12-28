@@ -4,26 +4,29 @@ import { notFound } from "next/navigation";
 import { auth } from "@/auth";
 import { esPropietario } from "@/config/env";
 import { getRiesgoPais } from "@/lib/argentinadatos/riesgoPais";
+import { datoError, datoOk } from "@/lib/bonos/estado";
 import { getIndicadoresMacro } from "@/lib/bcra/macro";
 import { getCryptosCompletas } from "@/lib/binance/cryptos";
-import { getIndicadoresCripto } from "@/lib/coingecko/indicadores";
+import { getDatosPulsoCripto } from "@/lib/cripto/pulso";
 import { getDolares } from "@/lib/dolarapi/dolares";
 import { getIndicadoresMacroUsa } from "@/lib/fred/macro";
 import { getBonosSheet } from "@/lib/googlesheets/bonos";
 import { getLecapsSheet } from "@/lib/googlesheets/lecaps";
-import { getCaucionesTabla } from "@/lib/iol/caucion";
+import { getCaucionesTabla, getTasasCaucion } from "@/lib/iol/caucion";
 import {
   getAccionesArgentinas,
   getAccionesInternacionales,
   getBonosCer,
   getBonosSoberanosDolaresMep,
   getLetras,
+  getPrecioBono,
 } from "@/lib/iol/cotizaciones";
+import type { FilaCotizacion } from "@/lib/types";
 import { getVix } from "@/lib/yahoofinance/vix";
 import { getCommodities } from "@/lib/yahoofinance/commodities";
 import { getIndicesAmericanos } from "@/lib/yahoofinance/indices";
 import { BonosTabs } from "@/components/bonos/BonosTabs";
-import { IndicadoresCripto } from "@/components/cripto/IndicadoresCripto";
+import { PulsoGlobalSection } from "@/components/cripto/PulsoGlobalSection";
 import { CriptoCompletaLivePanel } from "@/components/cryptos/CriptoCompletaLivePanel";
 import { IndicadoresMacro } from "@/components/macro/IndicadoresMacro";
 import { DescargarReporteButton } from "@/components/reportes/DescargarReporteButton";
@@ -85,14 +88,28 @@ async function fetchLecapsSheet() {
   }
 }
 
-async function fetchDolarMep() {
+async function fetchDolares() {
   try {
     const dolares = await getDolares();
     const mep = dolares.find((d) => d.casa === "bolsa");
-    return mep ? { compra: mep.compra, venta: mep.venta } : null;
+    const ccl = dolares.find((d) => d.casa === "contadoconliqui");
+    return { mep: mep ? { compra: mep.compra, venta: mep.venta } : null, ccl: ccl?.venta ?? null };
   } catch (cause) {
-    console.error("[panel-privado:dolar-mep]", cause);
-    return null;
+    console.error("[panel-privado:dolares]", cause);
+    return { mep: null, ccl: null };
+  }
+}
+
+/** Los 3 tickers que Docta Capital reconoce como `DOLLAR_LINKED` dentro del universo soberano — ver auditoría del panel de bonos. */
+const TICKERS_DOLAR_LINKED = ["TZV27", "TZVD8", "D12M7"];
+
+async function fetchDolarLinked() {
+  try {
+    const filas = await Promise.all(TICKERS_DOLAR_LINKED.map((ticker) => getPrecioBono(ticker)));
+    return { filas: filas.filter((fila): fila is FilaCotizacion => fila !== null), error: null as string | null };
+  } catch (cause) {
+    console.error("[panel-privado:dolar-linked]", cause);
+    return { filas: null as FilaCotizacion[] | null, error: "No se pudieron cargar las cotizaciones de dólar linked." };
   }
 }
 
@@ -122,9 +139,11 @@ export default async function PanelPrivadoPage() {
     accionesInternacionales,
     bonosSheet,
     lecapsSheet,
-    dolarMep,
+    dolares,
+    cauciones,
+    dolarLinked,
     criptosCompletas,
-    indicadoresCripto,
+    datosPulsoCripto,
     indices,
     commodities,
   ] = await Promise.all([
@@ -140,9 +159,11 @@ export default async function PanelPrivadoPage() {
     fetchAccionesInternacionales(),
     fetchBonosSheet(),
     fetchLecapsSheet(),
-    fetchDolarMep(),
+    fetchDolares(),
+    resolver("cauciones-bonos", getTasasCaucion),
+    fetchDolarLinked(),
     resolver("criptos-completas", getCryptosCompletas),
-    getIndicadoresCripto(),
+    getDatosPulsoCripto(),
     resolver("indices", () => getIndicesAmericanos("cierre")),
     resolver("commodities", () => getCommodities("cierre")),
   ]);
@@ -196,7 +217,16 @@ export default async function PanelPrivadoPage() {
         />
       </Modulo>
 
-      <BonosTabs bonos={bonosSheet} lecaps={lecapsSheet} dolarMep={dolarMep} />
+      <BonosTabs
+        bonos={bonosSheet}
+        lecaps={lecapsSheet}
+        dolarMep={dolares.mep}
+        dolarCcl={dolares.ccl}
+        cauciones={{ filas: cauciones.datos, error: cauciones.error }}
+        riesgoPais={riesgoPais.datos ? datoOk(riesgoPais.datos) : datoError(riesgoPais.error ?? "No se pudo cargar el riesgo país.")}
+        cer={{ cotizaciones: bonosCer.datos, error: bonosCer.error }}
+        dolarLinked={dolarLinked}
+      />
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <PanelSection title="Letras" items={letras.datos} error={letras.error} />
@@ -209,7 +239,7 @@ export default async function PanelPrivadoPage() {
         <CriptoCompletaLivePanel inicial={criptosCompletas.datos ?? []} />
       </Modulo>
 
-      <IndicadoresCripto indicadores={indicadoresCripto.indicadores} error={indicadoresCripto.error} />
+      <PulsoGlobalSection datos={datosPulsoCripto} />
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <PanelSection title="Índices" columnaPrecio="Último" items={indices.datos} error={indices.error} />

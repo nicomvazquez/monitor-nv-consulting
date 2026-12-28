@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import { Star } from "@phosphor-icons/react/dist/ssr";
 import { useFavoritos } from "@/lib/useFavoritos";
 import { calcularProxyPanelLider } from "@/lib/iol/equityAnalytics";
+import { sectorDe, SECTORES_BYMA } from "@/lib/iol/sectoresByma";
 import type { Moneda } from "@/lib/iol/moneda";
 import type { AccionCompleta } from "@/lib/iol/types";
 import type { FilaCotizacion } from "@/lib/types";
@@ -11,7 +12,9 @@ import type { PuntoHistoricoBcra } from "@/lib/bcra/historico";
 import { MarketPulseFranja } from "./MarketPulseFranja";
 import { ScreenerAcciones } from "./ScreenerAcciones";
 import { DrawerAccion } from "./DrawerAccion";
-import type { Universo } from "./ScreenerToolbar";
+import type { TabUniverso } from "./ScreenerToolbar";
+
+type Universo = "lider" | "general" | "favoritas" | "adr";
 
 const NOMBRE_UNIVERSO: Record<Universo, string> = {
   lider: "Panel Líder",
@@ -61,6 +64,22 @@ export function PanelAccionesArgentinas({
   }, [universo, lider, general, todas, favoritos]);
 
   const proxyPanelLider = useMemo(() => calcularProxyPanelLider(lider), [lider]);
+
+  const tabs: TabUniverso[] = useMemo(
+    () => [
+      { id: "lider", etiqueta: "Panel Líder", cantidad: lider.length },
+      { id: "general", etiqueta: "Panel General", cantidad: general.length },
+      { id: "favoritas", etiqueta: "★ Favoritas", cantidad: favoritos.size },
+      {
+        id: "adr",
+        etiqueta: "ADRs / Arbitraje",
+        deshabilitado: true,
+        titulo: "Todavía no hay un feed de ADRs conectado en la app — queda preparado para cuando se agregue",
+      },
+    ],
+    [lider.length, general.length, favoritos.size],
+  );
+
   const accionSeleccionada = useMemo(
     () => (simboloSeleccionado ? (todas.find((accion) => accion.simbolo === simboloSeleccionado) ?? null) : null),
     [simboloSeleccionado, todas],
@@ -124,21 +143,37 @@ export function PanelAccionesArgentinas({
       <MarketPulseFranja
         universo={datosUniverso}
         nombreUniverso={NOMBRE_UNIVERSO[universo]}
-        merval={merval}
-        historicoMerval={historicoMerval}
-        proxyPanelLider={proxyPanelLider}
+        nombreIndice="S&P Merval"
+        monedaNativaIndice="ARS"
+        indice={merval}
+        historicoIndice={historicoMerval}
+        etiquetaProxy="Panel Líder (prom. ponderado)"
+        proxy={proxyPanelLider}
         moneda={moneda}
         ccl={ccl}
         onSeleccionarSimbolo={setSimboloSeleccionado}
       />
 
       <ScreenerAcciones
+        tabs={tabs}
         universo={universo}
-        onCambiarUniverso={setUniverso}
+        onCambiarUniverso={(id) => setUniverso(id as Universo)}
         datosUniverso={datosUniverso}
-        contadorLider={lider.length}
-        contadorGeneral={general.length}
-        contadorFavoritas={favoritos.size}
+        sectores={SECTORES_BYMA}
+        sectorDe={sectorDe}
+        universoInformativo={{
+          id: "adr",
+          contenido: (
+            <div className="flex flex-col items-center justify-center gap-1 rounded-lg border border-dashed border-border/60 px-3 py-10 text-center">
+              <p className="text-sm font-medium text-foreground">ADRs / Arbitraje CCL implícito</p>
+              <p className="max-w-md text-xs text-muted-foreground">
+                Todavía no hay un feed de ADRs conectado en la app. Cuando se agregue, esta pestaña va a mostrar cada ADR junto a su acción local y
+                el CCL implícito entre ambos — la lógica de conversión ya está lista en <code className="font-mono">lib/iol/moneda.ts</code>.
+              </p>
+            </div>
+          ),
+        }}
+        nombreArchivoCsv="acciones-argentinas"
         moneda={moneda}
         ccl={ccl}
         favoritos={favoritos}
@@ -154,6 +189,9 @@ export function PanelAccionesArgentinas({
         moneda={moneda}
         ccl={ccl}
         mercadoAbierto={mercadoAbierto}
+        sectorDe={sectorDe}
+        rutaHistorico="/api/acciones-argentinas/historico"
+        rutaFundamentals="/acciones-argentinas"
       />
     </div>
   );

@@ -46,9 +46,13 @@ function EstadoVacio({ error, errorSecundario }: { error: string | null; errorSe
  * Antes: un `Modulo` genérico (ícono + título + bajada) conteniendo dos
  * secciones ("Argentina"/"Estados Unidos"), cada una con su propia caja —
  * dos tablas adentro de una tarjeta. Ahora es una sola tarjeta-tabla, con el
- * mismo header que usan las demás tablas del sitio (`TituloTabla`) y un
- * único cuerpo: Argentina arriba, Estados Unidos abajo, separados por un
- * rótulo de grupo (fondo tenue + mayúsculas) en vez de un borde propio.
+ * mismo header que usan las demás tablas del sitio (`TituloTabla`).
+ *
+ * En mobile (una sola columna en toda la página) las dos secciones van
+ * lado a lado ("Local" | "Internacional") en vez de una abajo de la otra:
+ * apiladas, la tarjeta quedaba carísima de scrollear en un celular. De
+ * `sm:` para arriba (donde esta tarjeta vive en una sidebar angosta, no en
+ * una columna a lo ancho de la pantalla) vuelve al apilado de siempre.
  */
 export function IndicadoresMacro({
   indicadores,
@@ -67,25 +71,31 @@ export function IndicadoresMacro({
     <div className="overflow-hidden rounded-2xl border border-border bg-card/40 shadow-sm shadow-black/30">
       <TituloTabla titulo="Indicadores macro" />
 
-      <GrupoPais titulo="Argentina" />
-      {hayArgentina ? (
-        <div className="flex flex-col gap-1 py-1">
-          {riesgoPais && <RiesgoPaisCard riesgoPais={riesgoPais} />}
-          {indicadores?.map((variable, i) => <MacroCard key={variable.idVariable} variable={variable} zebra={i % 2 === 1} />)}
+      <div className="grid grid-cols-2 sm:grid-cols-1">
+        <div className="flex flex-col border-r border-border/40 sm:border-r-0">
+          <GrupoPais titulo="Local" />
+          {hayArgentina ? (
+            <div className="flex flex-col gap-1 py-1">
+              {riesgoPais && <RiesgoPaisCard riesgoPais={riesgoPais} />}
+              {indicadores?.map((variable, i) => <MacroCard key={variable.idVariable} variable={variable} zebra={i % 2 === 1} />)}
+            </div>
+          ) : (
+            <EstadoVacio error={error} errorSecundario={riesgoPaisError} />
+          )}
         </div>
-      ) : (
-        <EstadoVacio error={error} errorSecundario={riesgoPaisError} />
-      )}
 
-      <GrupoPais titulo="Estados Unidos" />
-      {hayUsa ? (
-        <div className="flex flex-col gap-1 py-1">
-          {vix && <VixRow vix={vix} />}
-          {indicadoresUsa?.map((indicador, i) => <IndicadorRow key={indicador.nombre} indicador={indicador} zebra={i % 2 === 1} />)}
+        <div className="flex flex-col">
+          <GrupoPais titulo="Internacional" />
+          {hayUsa ? (
+            <div className="flex flex-col gap-1 py-1">
+              {vix && <VixRow vix={vix} />}
+              {indicadoresUsa?.map((indicador, i) => <IndicadorRow key={indicador.nombre} indicador={indicador} zebra={i % 2 === 1} />)}
+            </div>
+          ) : (
+            <EstadoVacio error={errorUsa} errorSecundario={vixError} />
+          )}
         </div>
-      ) : (
-        <EstadoVacio error={errorUsa} errorSecundario={vixError} />
-      )}
+      </div>
     </div>
   );
 }

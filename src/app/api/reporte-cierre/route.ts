@@ -6,7 +6,7 @@ export const maxDuration = 60;
 
 const MENSAJE_NO_LISTO = "El reporte de hoy todavía no está listo — se genera solo después del cierre de mercado (18hs).";
 
-// El login requerido es cosa del front (ver `DescargarReporteButton.tsx`), pero esta
+// El login requerido es cosa del front (ver `AccionesReporteResumenDia.tsx`), pero esta
 // ruta tiene que exigirlo igual — `proxy.ts` no la cubre (un redirect no tiene sentido
 // para una descarga de archivo) y es la única barrera real contra un pedido directo.
 export async function GET(request: Request) {

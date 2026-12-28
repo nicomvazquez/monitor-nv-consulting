@@ -1,4 +1,4 @@
-import type { NoticiaListado } from "@/components/noticias/ListadoNoticias";
+import type { NoticiaListado } from "@/lib/noticias/types";
 import type { RiesgoPais } from "@/lib/argentinadatos/types";
 import { getRiesgoPaisHistorico } from "@/lib/argentinadatos/riesgoPais";
 import { datoFaltante, datoOk, type EstadoDato } from "@/lib/cripto/estado";

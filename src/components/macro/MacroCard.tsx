@@ -22,22 +22,27 @@ export function formatValor({ unidadExpresion, moneda, ultValorInformado }: Bcra
 }
 
 /**
- * Fila de una sola línea (label + fecha abreviada, truncados juntos, más el
- * valor a la derecha) — antes eran 2-3 líneas por fila (label, fecha y valor
- * apilados en mobile), lo que hacía larguísima una lista de 7-8 indicadores.
+ * Fila de una sola línea en pantallas `sm:` y más anchas (label + fecha
+ * abreviada, truncados juntos, más el valor a la derecha). Más angosto (la
+ * columna "Local" al lado de "Internacional" en mobile) pasa a dos líneas:
+ * label arriba, valor abajo — si compiten por el mismo renglón, el valor le
+ * come todo el ancho al label y encima el valor mismo queda apretado.
  * `title` en el contenedor recupera el texto completo si quedó truncado.
  */
 export function MacroCard({ variable, zebra = false }: { variable: BcraVariable; zebra?: boolean }) {
   return (
     <div
       title={variable.descripcion.replace(/\.$/, "")}
-      className={"flex items-center justify-between gap-3 px-2.5 py-2.5 transition-colors hover:bg-accent/10 " + (zebra ? "bg-white/[0.025]" : "")}
+      className={
+        "flex flex-col gap-0.5 px-2 py-2 transition-colors hover:bg-accent/10 sm:flex-row sm:items-center sm:justify-between sm:gap-3 sm:px-2.5 sm:py-2.5 " +
+        (zebra ? "bg-white/[0.025]" : "")
+      }
     >
-      <p className="min-w-0 truncate text-xs text-muted-foreground">
+      <p className="min-w-0 truncate text-[0.7rem] text-muted-foreground sm:text-xs">
         {variable.descripcion.replace(/\.$/, "")}
         <span className="text-muted-foreground/50"> · {formateadorFecha.format(new Date(variable.ultFechaInformada))}</span>
       </p>
-      <p className="flex-none font-mono text-sm font-semibold tabular-nums text-foreground">{formatValor(variable)}</p>
+      <p className="font-mono text-sm font-semibold tabular-nums text-foreground sm:flex-none">{formatValor(variable)}</p>
     </div>
   );
 }

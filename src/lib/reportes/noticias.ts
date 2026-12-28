@@ -27,6 +27,15 @@ const TEMAS = [
 export const ES_FINANCIERO =
   /riesgo pa[ií]s|bono|acci[oó]n|acciones|merval|d[oó]lar|bolsa|wall street|mercado|tasa|bcra|banco central|inflaci[oó]n|reservas|caputo|s&p|nasdaq|dow jones|petr[oó]leo|cedear|econom|fmi|deuda|plazo fijo|cauci[oó]n|d[eé]ficit|super[aá]vit|fiscal|inversor|cotiza|cripto|bitcoin|oro\b|soja|trigo|fed\b|treasury|rendimiento|peso\b|devaluaci[oó]n|brecha/i;
 
+/**
+ * Para "Noticias más relevantes" de la nota interna (ver `reportePrivado.tsx`): esa sección
+ * elige las 3 noticias más cubiertas del día evitando cripto, que ya tiene su propio lugar en el
+ * sitio (`/criptomonedas`) y no es el foco de esta nota. No se usa en `getTitulares` (el tema
+ * "Cripto" de `TEMAS` sigue trayendo esos titulares — los necesita el resumen del reporte
+ * público): el filtro se aplica después, solo del lado de la nota interna.
+ */
+export const ES_CRIPTO = /cripto|bitcoin|\bbtc\b|ethereum|\beth\b|blockchain|stablecoin|altcoin|\bweb3\b/i;
+
 export interface Titular {
   titulo: string;
   medio: string;
@@ -35,6 +44,8 @@ export interface Titular {
   url?: string;
   /** Cuántos titulares del día cuentan el mismo hecho (incluido este): más cobertura = hecho más relevante. */
   cobertura: number;
+  /** Dominio real del medio (del `<source url>` del RSS, ej. "www.infobae.com") — para favicon honesto, no inventado. `undefined` si el feed no lo trajo. */
+  dominio?: string;
 }
 
 const ENTIDADES: Record<string, string> = { "&amp;": "&", "&lt;": "<", "&gt;": ">", "&quot;": '"', "&#39;": "'", "&apos;": "'" };
@@ -44,6 +55,15 @@ function decodificar(texto: string): string {
     .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1")
     .replace(/&(?:amp|lt|gt|quot|apos|#39);/g, (e) => ENTIDADES[e] ?? e)
     .trim();
+}
+
+/** De una URL completa, solo el host (ej. "https://www.infobae.com" → "www.infobae.com"); `undefined` si no parsea como URL. */
+function hostDe(url: string): string | undefined {
+  try {
+    return new URL(url).hostname;
+  } catch {
+    return undefined;
+  }
 }
 
 export function parsearRss(xml: string): Titular[] {
@@ -59,7 +79,9 @@ export function parsearRss(xml: string): Titular[] {
     const corte = bruto.lastIndexOf(" - ");
     const titulo = corte > 0 ? bruto.slice(0, corte) : bruto;
     const medio = corte > 0 ? bruto.slice(corte + 3) : "";
-    titulares.push({ titulo, medio, fecha, url, cobertura: 1 });
+    // `<source url="https://dominio.real">Medio</source>` — el dominio real del medio, para favicon (no inventado).
+    const dominio = hostDe(decodificar(item.match(/<source url="([\s\S]*?)"/)?.[1] ?? ""));
+    titulares.push({ titulo, medio, fecha, url, cobertura: 1, dominio });
   }
 
   return titulares;
@@ -125,6 +147,38 @@ export function calcularCobertura(titulares: Titular[]): void {
   titulares.forEach((titular, i) => {
     titular.cobertura = claves.reduce((n, otra, j) => n + (i === j || mismoHecho(claves[i], otra) ? 1 : 0), 0);
   });
+}
+
+/**
+ * Agrupa titulares del mismo hecho con el mismo criterio que `calcularCobertura`, pero sin
+ * perder la lista: cada grupo trae TODOS los titulares que lo componen (no solo un conteo), para
+ * poder mostrar qué medios cubren un mismo hecho (ej. un drawer de "cobertura comparada"), no
+ * solo cuántos. A diferencia de `calcularCobertura` (conteo por pares, no necesariamente
+ * transitivo: A puede matchear con B y B con C sin que A matchee con C), esto arma una partición
+ * real — el primer titular encontrado por hecho queda como representante del grupo, los demás
+ * ya no abren grupo propio. El tamaño de cada grupo puede diferir levemente del `cobertura`
+ * pairwise del mismo titular; quien use esta función para mostrar "N medios" debe usar
+ * `grupo.length`, no `titular.cobertura`, para que el número siempre coincida con la lista real.
+ */
+export function agruparPorHecho(titulares: Titular[]): Titular[][] {
+  const claves = titulares.map((t) => palabrasClave(t.titulo));
+  const asignado = new Array(titulares.length).fill(false);
+  const grupos: Titular[][] = [];
+
+  titulares.forEach((titular, i) => {
+    if (asignado[i]) return;
+    const grupo: Titular[] = [titular];
+    asignado[i] = true;
+    for (let j = i + 1; j < titulares.length; j++) {
+      if (!asignado[j] && mismoHecho(claves[i], claves[j])) {
+        grupo.push(titulares[j]);
+        asignado[j] = true;
+      }
+    }
+    grupos.push(grupo);
+  });
+
+  return grupos;
 }
 
 /**

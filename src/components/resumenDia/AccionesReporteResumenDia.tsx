@@ -10,12 +10,23 @@ const ETIQUETA_FORMATO: Record<FormatoReporte, string> = { pdf: "Descargar PDF",
 
 /**
  * Las descargas incorporadas como acciones del header de `HeroResumenDia`, no como una
- * tarjeta propia aparte: dos botones ícono-solo (con tooltip nativo) que comparten la lógica
- * de `useDescargarReporte` con `DescargarReporteButton` (la tarjeta que sigue usando
- * `/panel-privado`). Mismo reporte que antes vivía en un recuadro en el home.
+ * tarjeta propia aparte: dos botones ícono-solo (con tooltip nativo) sobre `useDescargarReporte`.
+ * Genérico en qué reporte descarga (`apiPath`/`nombreArchivo`/`etiqueta`): `/resumen-del-dia` lo usa
+ * para el reporte de cierre público, `/panel-privado` para la nota interna de Arata — misma lógica,
+ * sin duplicarla.
  */
-export function AccionesReporteResumenDia({ estaLogueado }: { estaLogueado: boolean }) {
-  const { descargando, error, descargar } = useDescargarReporte("/api/reporte-cierre", "reporte-cierre");
+export function AccionesReporteResumenDia({
+  estaLogueado,
+  apiPath = "/api/reporte-cierre",
+  nombreArchivo = "reporte-cierre",
+  etiqueta = "Reporte de cierre",
+}: {
+  estaLogueado: boolean;
+  apiPath?: string;
+  nombreArchivo?: string;
+  etiqueta?: string;
+}) {
+  const { descargando, error, descargar } = useDescargarReporte(apiPath, nombreArchivo);
 
   if (!estaLogueado) {
     return (
@@ -31,7 +42,7 @@ export function AccionesReporteResumenDia({ estaLogueado }: { estaLogueado: bool
   return (
     <div className="flex flex-col items-end gap-1">
       <div className="flex items-center gap-1.5">
-        <span className="hidden text-[0.7rem] text-muted-foreground/70 sm:inline">Reporte de cierre</span>
+        <span className="hidden text-[0.7rem] text-muted-foreground/70 sm:inline">{etiqueta}</span>
         {(["pdf", "png"] as const).map((formato) => {
           const Icono = ICONO_FORMATO[formato];
           return (

@@ -2,11 +2,35 @@ import type { Titular } from "./noticias";
 import { renderToBuffer } from "@react-pdf/renderer";
 import { ReportePrivadoDocument } from "@/components/reportes/ReportePrivadoDocument";
 import type { DatosReporte } from "./datosReporte";
+import { getRiesgoPaisHistorico } from "@/lib/argentinadatos/riesgoPais";
+import type { RiesgoPais } from "@/lib/argentinadatos/types";
 import { getFechaUltimoCierre } from "@/lib/iol/market-hours";
 import { guardarReportePrivado, leerReportePrivado } from "./almacenamiento";
 import { getDatosReporte } from "./datosReporte";
-import { getTitulares } from "./noticias";
+import { agruparPorHecho, ES_CRIPTO, getTitulares } from "./noticias";
 import { temasDinamicos } from "./resumenIA";
+
+interface ContextoRiesgoPais {
+  deltaPuntos: number;
+  etiqueta: "Compresión" | "Ampliación" | "Estable";
+}
+
+/**
+ * Variación en puntos básicos vs. la rueda anterior (no en %, a diferencia
+ * del `deltaPct` que calcula `resumenDia/datos.ts` para el mismo dato — acá
+ * interesa el delta en pb, que es como se habla de riesgo país en la mesa).
+ * Reutiliza `getRiesgoPaisHistorico` (misma fuente que ya usa esa pantalla),
+ * pedida acá aparte porque `datosReporte.ts` (compartido con el reporte
+ * público, que no necesita esto) solo trae el último valor, sin serie.
+ */
+function construirContextoRiesgoPais(serie: RiesgoPais[] | null): ContextoRiesgoPais | null {
+  if (!serie || serie.length < 2) return null;
+  const ultimo = serie[serie.length - 1];
+  const anterior = serie[serie.length - 2];
+  const deltaPuntos = Math.round(ultimo.valor - anterior.valor);
+  const etiqueta = deltaPuntos < 0 ? "Compresión" : deltaPuntos > 0 ? "Ampliación" : "Estable";
+  return { deltaPuntos, etiqueta };
+}
 
 export interface ReportePrivado {
   pdf: Buffer;
@@ -14,15 +38,13 @@ export interface ReportePrivado {
 }
 
 /**
- * Cantidad de noticias que se le va probando a "Noticias más relevantes"
- * hasta que el PDF entre en una sola página — de mayor a menor, porque
- * `getTitulares` ya las devuelve ordenadas por relevancia (más cobertura de
- * prensa primero): si hay que recortar, se pierden las menos relevantes, no
- * las primeras. No son números calculados a mano (eso falló antes con el
- * resumen de IA): acá lo único que importa es que midamos el resultado real
- * contra cada intento, no que el primer tope ya sea el correcto.
+ * "Noticias más relevantes" muestra siempre las 3 noticias más cubiertas del
+ * día (sin cripto, ver filtro en `generar`) — 3 es el objetivo, no un tope
+ * adaptativo: el resto de la lista (2, 1, 0) es solo una red de seguridad
+ * por si un día puntual esas 3 no entraran en una sola página (titulares
+ * larguísimos), midiendo el PDF real en vez de estimarlo.
  */
-const TOPES_NOTICIAS = [12, 10, 8, 6, 4, 2, 0] as const;
+const TOPES_NOTICIAS = [3, 2, 1, 0] as const;
 
 /**
  * Cuenta páginas leyendo el PDF como texto: pdfkit (lo que usa
@@ -46,17 +68,37 @@ function contarPaginasPdf(pdf: Buffer): number | null {
  * reporte por sí solo entra siempre), el último recurso es publicar sin
  * "Noticias más relevantes".
  */
-async function renderizarConUnaSolaPagina(datos: DatosReporte, titulares: Titular[]): Promise<Buffer> {
+async function renderizarConUnaSolaPagina(datos: DatosReporte, titulares: Titular[], riesgoPaisContexto: ContextoRiesgoPais | null): Promise<Buffer> {
   let ultimoIntento: Buffer | null = null;
   for (const tope of TOPES_NOTICIAS) {
     const recortadas = titulares.slice(0, tope);
-    const pdf = await renderToBuffer(<ReportePrivadoDocument datos={datos} noticias={recortadas} />);
+    const pdf = await renderToBuffer(<ReportePrivadoDocument datos={datos} noticias={recortadas} riesgoPaisContexto={riesgoPaisContexto} />);
     ultimoIntento = pdf;
     if (contarPaginasPdf(pdf) === 1) return pdf;
   }
 
   console.error("[reporte-privado] ninguna cantidad de noticias entró en una página; se publica sin \"Noticias más relevantes\"");
-  return ultimoIntento ?? renderToBuffer(<ReportePrivadoDocument datos={datos} noticias={[]} />);
+  return ultimoIntento ?? renderToBuffer(<ReportePrivadoDocument datos={datos} noticias={[]} riesgoPaisContexto={riesgoPaisContexto} />);
+}
+
+/**
+ * Las 3 que entran acá tienen que ser 3 hechos distintos, no el mismo hecho
+ * contado 3 veces con otras palabras (ej. "dólar sube" + "blue arranca en
+ * $X" + "riesgo país sube" un mismo día de Nochebuena, los tres sobre el
+ * mismo cierre) — elegir por `cobertura` individual (pairwise) no lo evita,
+ * porque esos 3 titulares se matchean entre sí y "ganan" juntos. Se agrupa
+ * por hecho real primero (`agruparPorHecho`, misma partición que usa
+ * `/noticias`), se ordenan los grupos por cantidad de medios (el hecho más
+ * cubierto primero) y se toma un representante de cada uno de los primeros
+ * `cantidad`. El `cobertura` del representante se pisa con el tamaño del
+ * grupo (fuente de verdad real, no el pairwise — ver el comentario de
+ * `agruparPorHecho`), para que "cubierta por N medios" en el PDF sea exacto.
+ */
+function seleccionarHechosDestacados(titulares: Titular[], cantidad: number): Titular[] {
+  return agruparPorHecho(titulares)
+    .sort((a, b) => b.length - a.length)
+    .slice(0, cantidad)
+    .map((grupo) => ({ ...grupo[0], cobertura: grupo.length }));
 }
 
 /**
@@ -64,11 +106,22 @@ async function renderizarConUnaSolaPagina(datos: DatosReporte, titulares: Titula
  * acá son las noticias: a diferencia del reporte público, la nota interna no
  * le pide a Gemini un resumen, muestra los titulares del día en bruto (ver
  * `ReportePrivadoDocument`), así que alcanza con `getTitulares` directo.
+ * Se descartan las de cripto antes de elegir los 3 hechos: ya tiene su
+ * propio lugar en el sitio y no es el foco de esta nota (ver `ES_CRIPTO`).
  */
 async function generar(): Promise<ReportePrivado> {
   const datos = await getDatosReporte();
-  const titulares = await getTitulares(datos.fechaCierre, temasDinamicos(datos));
-  const pdf = await renderizarConUnaSolaPagina(datos, titulares);
+  const [titularesRaw, riesgoPaisSerie] = await Promise.all([
+    getTitulares(datos.fechaCierre, temasDinamicos(datos)),
+    getRiesgoPaisHistorico(2).catch((cause) => {
+      console.error("[reporte-privado:riesgo-pais-historico]", cause);
+      return null;
+    }),
+  ]);
+  const titulares = titularesRaw.filter((t) => !ES_CRIPTO.test(t.titulo));
+  const destacadas = seleccionarHechosDestacados(titulares, 3);
+  const riesgoPaisContexto = construirContextoRiesgoPais(riesgoPaisSerie);
+  const pdf = await renderizarConUnaSolaPagina(datos, destacadas, riesgoPaisContexto);
   return { pdf, fechaCierre: datos.fechaCierre };
 }
 

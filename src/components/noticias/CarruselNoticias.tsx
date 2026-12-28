@@ -1,5 +1,5 @@
 import type { CSSProperties } from "react";
-import type { NoticiaListado } from "./ListadoNoticias";
+import type { NoticiaListado } from "@/lib/noticias/types";
 
 const formateadorFecha = new Intl.DateTimeFormat("es-AR", {
   day: "numeric",

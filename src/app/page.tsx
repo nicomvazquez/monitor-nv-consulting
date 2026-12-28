@@ -1,6 +1,6 @@
 import { CryptoLivePanel } from "@/components/cryptos/CryptoLivePanel";
 import { CarruselNoticias } from "@/components/noticias/CarruselNoticias";
-import type { NoticiaListado } from "@/components/noticias/ListadoNoticias";
+import type { NoticiaListado } from "@/lib/noticias/types";
 import { Sidebar } from "@/components/layout/Sidebar";
 import { PanelSection } from "@/components/cotizaciones/PanelSection";
 import { getRiesgoPais } from "@/lib/argentinadatos/riesgoPais";

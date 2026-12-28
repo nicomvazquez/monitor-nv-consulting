@@ -13,11 +13,21 @@ export function HeroResumenDia({
   mercadoAbierto,
   sentimiento,
   estaLogueado,
+  titulo = "Resumen del día",
+  subtitulo = "Cómo viene el día: dólares, acciones, bonos y cripto, en un vistazo.",
+  apiPathReporte,
+  nombreArchivoReporte,
+  etiquetaReporte,
 }: {
   horaConsulta: string;
   mercadoAbierto: boolean;
   sentimiento: SentimientoDia | null;
   estaLogueado: boolean;
+  titulo?: string;
+  subtitulo?: string;
+  apiPathReporte?: string;
+  nombreArchivoReporte?: string;
+  etiquetaReporte?: string;
 }) {
   const estilo = sentimiento ? ESTILO_TONO[sentimiento.tono] : null;
   const Icono = estilo?.Icono;
@@ -30,8 +40,8 @@ export function HeroResumenDia({
             <ChartLineUp size={19} weight="bold" aria-hidden="true" />
           </span>
           <div>
-            <h1 className="text-lg font-semibold text-foreground sm:text-xl">Resumen del día</h1>
-            <p className="text-xs text-muted-foreground sm:text-sm">Cómo viene el día: dólares, acciones, bonos y cripto, en un vistazo.</p>
+            <h1 className="text-lg font-semibold text-foreground sm:text-xl">{titulo}</h1>
+            <p className="text-xs text-muted-foreground sm:text-sm">{subtitulo}</p>
           </div>
         </div>
         <div className="flex flex-col items-end gap-1.5">
@@ -47,7 +57,7 @@ export function HeroResumenDia({
             <Clock size={12} aria-hidden="true" />
             Datos al cargar — {horaConsulta} hs (Buenos Aires)
           </span>
-          <AccionesReporteResumenDia estaLogueado={estaLogueado} />
+          <AccionesReporteResumenDia estaLogueado={estaLogueado} apiPath={apiPathReporte} nombreArchivo={nombreArchivoReporte} etiqueta={etiquetaReporte} />
         </div>
       </div>
 

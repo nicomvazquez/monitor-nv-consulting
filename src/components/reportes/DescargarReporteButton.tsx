@@ -1,11 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
 import { Spinner } from "@/components/ui/Spinner";
 import { TituloTabla } from "@/components/ui/TituloTabla";
-
-type Formato = "pdf" | "png";
+import { useDescargarReporte } from "@/lib/reportes/useDescargarReporte";
 
 const ICONO_DESCARGA = (
   <svg viewBox="0 0 20 20" fill="currentColor" className="size-4 flex-none">
@@ -15,17 +13,12 @@ const ICONO_DESCARGA = (
 );
 
 /**
- * Pide `/api/reporte-cierre` (o la variante que le pasen), que ya no genera
- * nada al momento del click — solo sirve el PDF/PNG que el cron arma una vez
- * por día, justo después del cierre de mercado (ver
- * `app/api/cron/reporte-cierre/route.ts`). Si todavía no corrió para hoy, la
- * ruta devuelve 503 con un mensaje explicando cuándo va a estar listo, que
- * se muestra tal cual en vez de un error genérico.
- *
  * Tarjeta propia (antes era un bloque suelto arriba de "Indicadores macro",
  * sin tarjeta): mismo header que el resto de las tarjetas-tabla del sitio
  * (`TituloTabla`), para que se vea como un módulo más, no como un elemento
- * huérfano flotando en el sidebar.
+ * huérfano flotando en el sidebar. La descarga en sí la resuelve
+ * `useDescargarReporte` — compartida con `AccionesReporteResumenDia`, que la
+ * incorpora como acciones del header en vez de como una tarjeta propia.
  */
 export function DescargarReporteButton({
   estaLogueado,
@@ -39,35 +32,7 @@ export function DescargarReporteButton({
   apiPath?: string;
   nombreArchivo?: string;
 }) {
-  const [descargando, setDescargando] = useState<Formato | null>(null);
-  const [error, setError] = useState<string | null>(null);
-
-  async function descargar(formato: Formato) {
-    setDescargando(formato);
-    setError(null);
-    try {
-      const response = await fetch(`${apiPath}?formato=${formato}`);
-      if (!response.ok) {
-        const mensaje = response.status === 503 ? await response.text() : `Pedido del reporte falló (${response.status})`;
-        throw new Error(mensaje);
-      }
-
-      const blob = await response.blob();
-      const url = URL.createObjectURL(blob);
-      const enlace = document.createElement("a");
-      enlace.href = url;
-      enlace.download = `${nombreArchivo}-${new Date().toISOString().slice(0, 10)}.${formato}`;
-      document.body.appendChild(enlace);
-      enlace.click();
-      enlace.remove();
-      URL.revokeObjectURL(url);
-    } catch (cause) {
-      console.error("[descargar-reporte]", cause);
-      setError(cause instanceof Error ? cause.message : "No se pudo descargar el reporte. Probá de nuevo en unos minutos.");
-    } finally {
-      setDescargando(null);
-    }
-  }
+  const { descargando, error, descargar } = useDescargarReporte(apiPath, nombreArchivo);
 
   return (
     <div className="overflow-hidden rounded-2xl border border-border bg-card/40 shadow-sm shadow-black/30">

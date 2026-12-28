@@ -1,4 +1,4 @@
-import { Bank, Calculator, CurrencyBtc, Globe, House, Newspaper, Table } from "@phosphor-icons/react/dist/ssr";
+import { Bank, Calculator, ChartLineUp, CurrencyBtc, Globe, House, Newspaper, Table } from "@phosphor-icons/react/dist/ssr";
 import type { Icon } from "@phosphor-icons/react";
 
 /**
@@ -17,6 +17,7 @@ export interface Enlace {
 /** Inicio, Noticias y Macro van sueltos arriba de todo (no son parte de ninguna categoría). */
 export const ENLACES_PRINCIPALES: Enlace[] = [
   { href: "/", label: "Inicio", descripcion: "Dólares, cripto, acciones y bonos en vivo", Icono: House },
+  { href: "/resumen-del-dia", label: "Resumen del día", descripcion: "Cómo viene el día: dólares, acciones, bonos y cripto en un vistazo", Icono: ChartLineUp },
   { href: "/noticias", label: "Noticias", descripcion: "Lo más cubierto del día, curado", Icono: Newspaper },
   { href: "/macro", label: "Macro", descripcion: "Indicadores de Argentina y EE.UU., riesgo país y VIX", Icono: Bank },
 ];

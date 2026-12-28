@@ -72,16 +72,18 @@ export function calcularBreadth(acciones: { variacionPorcentual: number | null }
   return { subas, bajas, sinCambios, sinDato, total: acciones.length, ratioAlcistaBajista: bajas > 0 ? subas / bajas : null };
 }
 
-export interface TopMovers {
-  subas: AccionCompleta[];
-  bajas: AccionCompleta[];
+export interface TopMovers<T> {
+  subas: T[];
+  bajas: T[];
 }
 
-/** Top N subas y top N bajas del día por variación %, dejando afuera los títulos sin variación informada. */
-export function calcularTopMovers(acciones: AccionCompleta[], cantidad = 3): TopMovers {
-  const conVariacion = acciones.filter(
-    (accion): accion is AccionCompleta & { variacionPorcentual: number } => accion.variacionPorcentual != null,
-  );
+/**
+ * Top N subas y top N bajas del día por variación %, dejando afuera los títulos sin variación informada.
+ * Genérico sobre `T` (no fijo a `AccionCompleta`): el resumen cruzado del día lo reusa también sobre
+ * `FilaCotizacion[]` (CEDEARs, bonos), que no tiene todos los campos de `AccionCompleta`.
+ */
+export function calcularTopMovers<T extends { variacionPorcentual: number | null }>(acciones: T[], cantidad = 3): TopMovers<T> {
+  const conVariacion = acciones.filter((accion): accion is T & { variacionPorcentual: number } => accion.variacionPorcentual != null);
   const subas = conVariacion
     .filter((accion) => accion.variacionPorcentual > 0)
     .sort((a, b) => b.variacionPorcentual - a.variacionPorcentual)
@@ -138,11 +140,16 @@ export interface ProxyPanelLider {
   cantidad: number;
 }
 
-/** Proxy del Panel Líder cuando no hay un valor de índice propio: promedio de variaciones ponderado por actividad (a falta de capitalización bursátil, mejor proxy que un promedio simple). */
-export function calcularProxyPanelLider(acciones: AccionCompleta[]): ProxyPanelLider {
-  const conVariacion = acciones.filter(
-    (accion): accion is AccionCompleta & { variacionPorcentual: number } => accion.variacionPorcentual != null,
-  );
+/**
+ * Proxy del Panel Líder cuando no hay un valor de índice propio: promedio de variaciones ponderado por
+ * actividad (a falta de capitalización bursátil, mejor proxy que un promedio simple). Genérico sobre `T`:
+ * el resumen cruzado del día lo reusa también sobre `FilaCotizacion[]` (CEDEARs), que trae el mismo
+ * `cantidadOperaciones` opcional pero no el resto de los campos de `AccionCompleta`.
+ */
+export function calcularProxyPanelLider<T extends { variacionPorcentual: number | null; cantidadOperaciones?: number | null }>(
+  acciones: T[],
+): ProxyPanelLider {
+  const conVariacion = acciones.filter((accion): accion is T & { variacionPorcentual: number } => accion.variacionPorcentual != null);
   if (conVariacion.length === 0) return { variacionPonderada: null, cantidad: 0 };
   const pesoTotal = conVariacion.reduce((acumulado, accion) => acumulado + (accion.cantidadOperaciones || 1), 0);
   const ponderada =

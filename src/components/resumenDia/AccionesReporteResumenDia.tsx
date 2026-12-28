@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { FilePdf, FilePng } from "@phosphor-icons/react/dist/ssr";
 import { Spinner } from "@/components/ui/Spinner";
+import { formatFecha } from "@/lib/format";
 import { useDescargarReporte, type FormatoReporte } from "@/lib/reportes/useDescargarReporte";
 
 const ICONO_FORMATO: Record<FormatoReporte, typeof FilePdf> = { pdf: FilePdf, png: FilePng };
@@ -20,11 +21,20 @@ export function AccionesReporteResumenDia({
   apiPath = "/api/reporte-cierre",
   nombreArchivo = "reporte-cierre",
   etiqueta = "Reporte de cierre",
+  fechaDisponible,
 }: {
   estaLogueado: boolean;
   apiPath?: string;
   nombreArchivo?: string;
   etiqueta?: string;
+  /**
+   * Fecha de cierre del reporte que se descargaría ahora mismo (el que ya dejó guardado el
+   * cron, ver `obtenerReporteDiario`/`obtenerReportePrivadoDiario` sin `regenerar`) — `null`
+   * si todavía no corrió para el día en curso. Útil para notar a simple vista que lo
+   * descargado quedó desactualizado (pasó justo lo que motivó agregar esto), sin tener que
+   * descargarlo primero para enterarse.
+   */
+  fechaDisponible?: Date | null;
 }) {
   const { descargando, error, descargar } = useDescargarReporte(apiPath, nombreArchivo);
 
@@ -42,7 +52,15 @@ export function AccionesReporteResumenDia({
   return (
     <div className="flex flex-col items-end gap-1">
       <div className="flex items-center gap-1.5">
-        <span className="hidden text-[0.7rem] text-muted-foreground/70 sm:inline">{etiqueta}</span>
+        <span className="hidden flex-col items-end text-right sm:flex">
+          <span className="text-[0.7rem] text-muted-foreground/70">{etiqueta}</span>
+          {fechaDisponible !== undefined &&
+            (fechaDisponible ? (
+              <span className="text-[0.65rem] text-muted-foreground/50">Último disponible: {formatFecha(fechaDisponible)}</span>
+            ) : (
+              <span className="text-[0.65rem] text-amber-400/80">El de hoy todavía no se generó</span>
+            ))}
+        </span>
         {(["pdf", "png"] as const).map((formato) => {
           const Icono = ICONO_FORMATO[formato];
           return (

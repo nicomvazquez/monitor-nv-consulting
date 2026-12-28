@@ -8,6 +8,7 @@ import { CriptoHoyResumenDia } from "@/components/resumenDia/CriptoHoyResumenDia
 import { HeroResumenDia } from "@/components/resumenDia/HeroResumenDia";
 import { KpiStripResumenDia } from "@/components/resumenDia/KpiStripResumenDia";
 import { MoversResumenDia } from "@/components/resumenDia/MoversResumenDia";
+import { obtenerReportePrivadoDiario } from "@/lib/reportes/reportePrivado";
 import { getDatosResumenDia } from "@/lib/resumenDia/datos";
 
 export const metadata: Metadata = {
@@ -32,7 +33,7 @@ export default async function PanelPrivadoPage() {
   const sesion = await auth();
   if (!esPropietario(sesion?.user?.email)) notFound();
 
-  const datos = await getDatosResumenDia();
+  const [datos, reporte] = await Promise.all([getDatosResumenDia(), obtenerReportePrivadoDiario()]);
 
   return (
     <main className="mx-auto flex w-full max-w-[100rem] flex-1 flex-col gap-4 max-sm:gap-3 px-1 py-2 sm:px-6 sm:py-6">
@@ -48,6 +49,7 @@ export default async function PanelPrivadoPage() {
         apiPathReporte="/api/panel-privado/reporte"
         nombreArchivoReporte="nota-interna"
         etiquetaReporte="Nota interna (Arata)"
+        fechaReporteDisponible={reporte?.fechaCierre ?? null}
       />
       <KpiStripResumenDia datos={datos} />
 

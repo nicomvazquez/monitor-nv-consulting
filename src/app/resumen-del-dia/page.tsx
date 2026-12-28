@@ -6,6 +6,7 @@ import { CriptoHoyResumenDia } from "@/components/resumenDia/CriptoHoyResumenDia
 import { HeroResumenDia } from "@/components/resumenDia/HeroResumenDia";
 import { KpiStripResumenDia } from "@/components/resumenDia/KpiStripResumenDia";
 import { MoversResumenDia } from "@/components/resumenDia/MoversResumenDia";
+import { obtenerReporteDiario } from "@/lib/reportes/reporteDiario";
 import { getDatosResumenDia } from "@/lib/resumenDia/datos";
 
 export const metadata: Metadata = {
@@ -14,7 +15,7 @@ export const metadata: Metadata = {
 };
 
 export default async function ResumenDelDiaPage() {
-  const [datos, sesion] = await Promise.all([getDatosResumenDia(), auth()]);
+  const [datos, sesion, reporte] = await Promise.all([getDatosResumenDia(), auth(), obtenerReporteDiario()]);
 
   return (
     <main className="mx-auto flex w-full max-w-[100rem] flex-1 flex-col gap-4 max-sm:gap-3 px-1 py-2 sm:px-6 sm:py-6">
@@ -25,6 +26,7 @@ export default async function ResumenDelDiaPage() {
         mercadoAbierto={datos.mercadoAbierto}
         sentimiento={datos.sentimiento}
         estaLogueado={Boolean(sesion)}
+        fechaReporteDisponible={reporte?.fechaCierre ?? null}
       />
       <KpiStripResumenDia datos={datos} />
 

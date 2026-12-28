@@ -18,6 +18,7 @@ export function HeroResumenDia({
   apiPathReporte,
   nombreArchivoReporte,
   etiquetaReporte,
+  fechaReporteDisponible,
 }: {
   horaConsulta: string;
   mercadoAbierto: boolean;
@@ -28,6 +29,7 @@ export function HeroResumenDia({
   apiPathReporte?: string;
   nombreArchivoReporte?: string;
   etiquetaReporte?: string;
+  fechaReporteDisponible?: Date | null;
 }) {
   const estilo = sentimiento ? ESTILO_TONO[sentimiento.tono] : null;
   const Icono = estilo?.Icono;
@@ -57,7 +59,13 @@ export function HeroResumenDia({
             <Clock size={12} aria-hidden="true" />
             Datos al cargar — {horaConsulta} hs (Buenos Aires)
           </span>
-          <AccionesReporteResumenDia estaLogueado={estaLogueado} apiPath={apiPathReporte} nombreArchivo={nombreArchivoReporte} etiqueta={etiquetaReporte} />
+          <AccionesReporteResumenDia
+            estaLogueado={estaLogueado}
+            apiPath={apiPathReporte}
+            nombreArchivo={nombreArchivoReporte}
+            etiqueta={etiquetaReporte}
+            fechaDisponible={fechaReporteDisponible}
+          />
         </div>
       </div>
 

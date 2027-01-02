@@ -4,7 +4,7 @@ import type { Metadata } from "next";
 import { ArrowLeft } from "@phosphor-icons/react/dist/ssr";
 import { ControladorFichaAccion } from "@/components/acciones/ControladorFichaAccion";
 import { getComparadorSectorialAccionArgentina } from "@/lib/acciones/peersSectoriales";
-import { getDolares } from "@/lib/dolarapi/dolares";
+import { getDolares } from "@/lib/dolares";
 import { getAccionPorSimbolo } from "@/lib/iol/cotizaciones";
 import { isMercadoAbierto } from "@/lib/iol/market-hours";
 import type { AccionCompleta } from "@/lib/iol/types";

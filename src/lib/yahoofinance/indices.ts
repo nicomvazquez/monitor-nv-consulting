@@ -1,6 +1,6 @@
 import { INDICES_AMERICANOS, USD_BRL } from "./config";
 import { getCotizacionYahoo, getCotizacionesYahoo } from "./cotizacion";
-import { getDolares } from "@/lib/dolarapi/dolares";
+import { getDolares } from "@/lib/dolares";
 import type { FilaCotizacion, ModoPrecio } from "@/lib/types";
 
 /**

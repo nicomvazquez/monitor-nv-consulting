@@ -2,7 +2,7 @@ import type { Titular } from "./noticias";
 import { renderToBuffer } from "@react-pdf/renderer";
 import { ReportePrivadoDocument } from "@/components/reportes/ReportePrivadoDocument";
 import type { DatosReporte } from "./datosReporte";
-import { getRiesgoPaisHistorico } from "@/lib/argentinadatos/riesgoPais";
+import { getRiesgoPaisHistorico } from "@/lib/riesgoPais";
 import type { RiesgoPais } from "@/lib/argentinadatos/types";
 import { getFechaUltimoCierre } from "@/lib/iol/market-hours";
 import { guardarReportePrivado, leerReportePrivado } from "./almacenamiento";

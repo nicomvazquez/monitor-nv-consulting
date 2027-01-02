@@ -11,7 +11,7 @@ import { getRotacionNarrativas, type RotacionNarrativa } from "@/lib/coingecko/c
 import { getFearGreedResumen, getMercadoGlobal } from "@/lib/coingecko/mercadoGlobal";
 import { getDolarCriptoArs, type FilaExchangeArs } from "@/lib/criptoya/ars";
 import { getResumenStablecoins, type ResumenStablecoins } from "@/lib/defillama/stablecoins";
-import { getDolares } from "@/lib/dolarapi/dolares";
+import { getDolares } from "@/lib/dolares";
 import { getHistoricoYahoo } from "@/lib/yahoofinance/historico";
 import { datoFaltante, datoOk, type EstadoDato } from "./estado";
 import {

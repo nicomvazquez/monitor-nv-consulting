@@ -5,7 +5,7 @@ import { datoFaltante, datoOk, type EstadoDato } from "@/lib/cripto/estado";
 import { construirKpiDolarCriptoArs, type KpiDolarCriptoArs } from "@/lib/cripto/kpis";
 import { getFearGreedResumen, getMercadoTop30, type FearGreedResumen } from "@/lib/coingecko/mercadoGlobal";
 import { getDolarCriptoArs } from "@/lib/criptoya/ars";
-import { getDolares } from "@/lib/dolarapi/dolares";
+import { getDolares } from "@/lib/dolares";
 import type { Dolar } from "@/lib/dolarapi/types";
 import {
   calcularBreadth,

@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { PanelAccionesArgentinas } from "@/components/acciones/PanelAccionesArgentinas";
-import { getDolares } from "@/lib/dolarapi/dolares";
+import { getDolares } from "@/lib/dolares";
 import { getAccionesArgentinas } from "@/lib/iol/cotizaciones";
 import { isMercadoAbierto } from "@/lib/iol/market-hours";
 import type { AccionCompleta } from "@/lib/iol/types";

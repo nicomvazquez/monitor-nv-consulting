@@ -5,7 +5,7 @@ import { auth } from "@/auth";
 import { Footer } from "@/components/layout/Footer";
 import { Header } from "@/components/layout/Header";
 import { getCryptosIniciales } from "@/lib/binance/cryptos";
-import { getDolares } from "@/lib/dolarapi/dolares";
+import { getDolares } from "@/lib/dolares";
 
 // Reemplaza a Inter: "financial, trustworthy, professional" es justo el tono
 // que pide un dashboard de mercado — y sigue siendo tan legible como Inter

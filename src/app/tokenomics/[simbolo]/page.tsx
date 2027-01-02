@@ -14,7 +14,7 @@ import { getLongShortRatio, getOiFundingPorSimbolo } from "@/lib/binanceFutures/
 import { getPerfilCripto } from "@/lib/coingecko/perfil";
 import { getFearGreedResumen } from "@/lib/coingecko/mercadoGlobal";
 import { getDolarCriptoArs } from "@/lib/criptoya/ars";
-import { getDolares } from "@/lib/dolarapi/dolares";
+import { getDolares } from "@/lib/dolares";
 import { getFeesPorSimbolo } from "@/lib/defillama/fees";
 import { getTvlPorChains } from "@/lib/defillama/tvl";
 import type { PuntoOhlcv } from "@/lib/iol/equityAnalytics";

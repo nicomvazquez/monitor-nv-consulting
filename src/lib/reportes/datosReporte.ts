@@ -1,9 +1,9 @@
-import { getRiesgoPais } from "@/lib/argentinadatos/riesgoPais";
+import { getRiesgoPais } from "@/lib/riesgoPais";
 import type { RiesgoPais } from "@/lib/argentinadatos/types";
 import { getIndicadoresMacro } from "@/lib/bcra/macro";
 import type { BcraVariable } from "@/lib/bcra/types";
 import { getCryptosIniciales } from "@/lib/binance/cryptos";
-import { getDolares } from "@/lib/dolarapi/dolares";
+import { getDolares } from "@/lib/dolares";
 import type { Dolar } from "@/lib/dolarapi/types";
 import { getIndicadoresMacroUsa } from "@/lib/fred/macro";
 import type { BonoFila } from "@/lib/googlesheets/types";

@@ -29,7 +29,7 @@ export const FUENTES: FuenteConfig[] = [
     nombre: "dolarapi.com",
     href: "https://dolarapi.com",
     pingUrl: "https://dolarapi.com/v1/dolares",
-    nota: "Cotizaciones de los distintos dólares: cada 1 min.",
+    nota: "Respaldo de las 7 cotizaciones de dólar si falla CriptoYa (fuente primaria de todas): cada 1 min.",
   },
   {
     nombre: "BCRA",
@@ -38,10 +38,22 @@ export const FUENTES: FuenteConfig[] = [
     nota: "Tasas e indicadores monetarios: cada 30 min.",
   },
   {
+    nombre: "Ámbito Financiero",
+    href: "https://www.ambito.com",
+    pingUrl: "https://mercados.ambito.com/riesgopais/variacion",
+    nota: "Riesgo país (fuente primaria): se revisa cada 5 min — es quien primero refleja el valor del día, aunque el dato de fondo solo cambia una vez por rueda.",
+  },
+  {
     nombre: "ArgentinaDatos",
     href: "https://argentinadatos.com",
     pingUrl: "https://api.argentinadatos.com/v1",
-    nota: "Riesgo país y otros indicadores: se revisa cada 30 min, aunque la fuente oficial solo publica un valor nuevo por día hábil.",
+    nota: "Respaldo de riesgo país si falla Ámbito, feriados y UVA: se revisa cada 30 min.",
+  },
+  {
+    nombre: "CriptoYa",
+    href: "https://criptoya.com",
+    pingUrl: "https://criptoya.com/api/dolar",
+    nota: "Las 7 cotizaciones de dólar (fuente primaria, se actualiza antes que dolarapi.com) y cotizaciones cripto/P2P: cada 2 min.",
   },
   {
     nombre: "Binance",

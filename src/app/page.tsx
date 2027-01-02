@@ -3,7 +3,7 @@ import { CarruselNoticias } from "@/components/noticias/CarruselNoticias";
 import type { NoticiaListado } from "@/lib/noticias/types";
 import { Sidebar } from "@/components/layout/Sidebar";
 import { PanelSection } from "@/components/cotizaciones/PanelSection";
-import { getRiesgoPais } from "@/lib/argentinadatos/riesgoPais";
+import { getRiesgoPais } from "@/lib/riesgoPais";
 import { getIndicadoresMacro } from "@/lib/bcra/macro";
 import { getCryptosIniciales } from "@/lib/binance/cryptos";
 import { getCaucionesTabla } from "@/lib/iol/caucion";
